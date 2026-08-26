@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="龍族">
+<meta name="theme-color" content="#0D141F">
+<title>龍族 · 文字模擬器</title>
+<style>
+:root{
+  --bg:#0D141F; --surface:#151F2C; --surface-2:#1B2735; --surface-3:#212F41;
+  --line:#25344A; --line-soft:#1C2836;
+  --bronze:#C08A3E; --bronze-dim:#8A6430; --bronze-deep:#5E4522;
+  --paper:#E4E8EE; --muted:#8492A6; --faint:#5C6B80;
+  --fire:#C4553C; --jade:#5E9C7E; --ice:#5E86A8;
+  --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --top:calc(env(safe-area-inset-top) + 8px);
+  --bot:calc(env(safe-area-inset-bottom) + 8px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{position:fixed;inset:0;margin:0;padding:0;overflow:hidden;background:var(--bg);color:var(--paper)}
+body{font-family:var(--sans);font-size:16px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none;
+  user-select:none;-webkit-user-select:none}
+input,textarea{user-select:text;-webkit-user-select:text}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+::-webkit-scrollbar{width:0;height:0}
+
+/* ══ 应用骨架 ══ */
+#app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.prose,.echo,.sysbox,.world,.bd,.kv .v,.opt .t,.pick .pl,.pick .pd,.card .ttl,.card .meta{
+  overflow-wrap:anywhere;word-break:break-word}
+.stage,.p-body,.center{overscroll-behavior:contain}
+.col{width:100%;max-width:min(680px,100%);margin:0 auto;padding:0 clamp(14px,4vw,26px)}
+
+/* ── 顶栏 ── */
+.topbar{flex:0 0 auto;padding-top:var(--top);background:rgba(13,20,31,.92);
+  backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid var(--line-soft);z-index:30}
+.tb{display:flex;align-items:center;gap:10px;padding:7px 0 8px}
+.tb-date{font-family:var(--mono);font-size:clamp(12px,3.4vw,13.5px);letter-spacing:.06em;
+  color:var(--bronze);white-space:nowrap}
+.tb-sub{font-size:clamp(11px,3vw,12.5px);color:var(--muted);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.tb-badges{display:flex;gap:6px;flex:0 0 auto}
+.bdg{position:relative;width:26px;height:26px;display:grid;place-items:center;
+  border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.bdg .dot{position:absolute;top:-4px;right:-4px;min-width:15px;height:15px;padding:0 3px;
+  background:var(--fire);color:#fff;border-radius:9px;font-family:var(--mono);
+  font-size:9.5px;line-height:15px;text-align:center;border:1.5px solid var(--bg)}
+.gauges{display:flex;gap:clamp(8px,2.6vw,15px);padding-bottom:8px}
+.g{flex:1;min-width:0}
+.g-lab{display:flex;justify-content:space-between;font-family:var(--mono);
+  font-size:9px;letter-spacing:.06em;color:var(--faint)}
+.g-bar{height:2px;background:var(--line-soft);margin-top:3px;position:relative;overflow:hidden}
+.g-fill{position:absolute;inset:0 auto 0 0;background:var(--bronze-dim);transition:width .6s ease}
+.g.warn .g-fill{background:var(--fire)} .g.warn .g-lab{color:var(--fire)}
+
+/* ── 舞台 ── */
+.stage{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  scroll-behavior:smooth}
+.stage-inner{padding:18px 0 10px}
+.log{position:relative;padding-left:20px}
+.log::before{content:"";position:absolute;left:2px;top:2px;bottom:2px;width:1px;
+  background:linear-gradient(180deg,transparent,var(--line) 5%,var(--line) 95%,transparent)}
+.turn{position:relative;margin-bottom:24px;animation:rise .4s ease both}
+.turn::before{content:"";position:absolute;left:-20px;top:10px;width:6px;height:6px;
+  background:var(--bg);border:1px solid var(--bronze-deep);transform:rotate(45deg)}
+.turn.now::before{background:var(--bronze);border-color:var(--bronze)}
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.turn,.sheet,.panel{animation:none!important}}
+.echo{font-family:var(--mono);font-size:11px;line-height:1.9;color:var(--faint);
+  white-space:pre-wrap;margin-bottom:8px}
+.echo b{color:var(--bronze-dim);font-weight:400}
+.echo .up{color:var(--jade)} .echo .dn{color:var(--fire)}
+.prose{font-family:var(--serif);font-size:clamp(16px,4.4vw,18px);line-height:2.05;
+  letter-spacing:.02em}
+.world{font-family:var(--mono);font-size:11.5px;line-height:1.9;color:var(--ice);
+  border-left:2px solid var(--ice);padding:8px 12px;background:rgba(94,134,168,.07);
+  white-space:pre-wrap}
+.sysbox{font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--muted);
+  white-space:pre-wrap;background:var(--surface);border-left:2px solid var(--bronze-dim);
+  padding:11px 13px}
+.sysbox b{color:var(--bronze);font-weight:400}
+.halt{color:var(--fire);font-family:var(--mono);font-size:12px}
+
+/* ── 选项坞 ── */
+.dock{flex:0 0 auto;padding-bottom:var(--bot);background:linear-gradient(180deg,transparent,var(--bg) 18%);z-index:20}
+.opts{list-style:none;margin:0;padding:6px 0 0}
+.opt{display:flex;align-items:center;gap:11px;padding:clamp(11px,3.2vw,14px) 14px;
+  margin-bottom:7px;background:var(--surface);border:1px solid var(--line-soft);
+  transition:border-color .16s,background .16s;text-align:center}
+.opt:active{background:var(--surface-2)}
+.opt .n{font-family:var(--mono);font-size:11px;color:var(--bronze-deep);width:16px;flex:0 0 auto}
+.opt .t{flex:1;font-size:clamp(14.5px,3.9vw,15.5px);line-height:1.55;text-align:center}
+.opt .tag{font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--bronze-dim);
+  border:1px solid var(--bronze-deep);padding:1px 5px;flex:0 0 auto}
+.opt .ord{font-family:var(--mono);font-size:10.5px;color:var(--bronze);
+  border:1px solid var(--bronze-dim);width:19px;height:19px;display:grid;place-items:center;flex:0 0 auto}
+.opt.on{background:var(--surface-2);border-color:var(--bronze-dim)}
+.opt.on .n{color:var(--bronze)}
+.go{display:block;width:100%;padding:clamp(13px,3.6vw,15px);background:var(--bronze);
+  color:#100E14;font-weight:600;letter-spacing:.1em;font-size:15px;margin-top:3px}
+.go:disabled{background:var(--surface-2);color:var(--faint)}
+.hint{text-align:center;font-size:11px;color:var(--faint);padding:7px 0 2px;letter-spacing:.02em}
+
+/* ── 悬浮球 ── */
+.fab{position:fixed;right:16px;bottom:calc(var(--bot) + 96px);width:52px;height:52px;
+  border-radius:50%;background:rgba(27,39,53,.86);border:1px solid var(--bronze-deep);
+  backdrop-filter:blur(10px);display:grid;place-items:center;z-index:40;
+  box-shadow:0 6px 22px rgba(0,0,0,.45);touch-action:none;transition:transform .18s}
+.fab:active{transform:scale(.93)}
+.fab .ring{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--bronze);
+  display:grid;place-items:center}
+.fab .core{width:8px;height:8px;border-radius:50%;background:var(--bronze)}
+.fab .dot{position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;
+  background:var(--fire);border:2px solid var(--bg)}
+.fab.hidden{display:none}
+
+/* ── 抽屉 / 面板 ── */
+.scrim{position:fixed;inset:0;background:rgba(5,9,14,.72);z-index:45;
+  animation:fade .2s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:46;padding:0 clamp(14px,4vw,26px) var(--bot);
+  animation:up .26s cubic-bezier(.2,.9,.3,1) both}
+@keyframes up{from{transform:translateY(28px);opacity:0}to{transform:none;opacity:1}}
+.sheet-in{max-width:min(680px,100%);margin:0 auto;background:var(--surface);
+  border:1px solid var(--line);padding:16px}
+.sheet-title{font-family:var(--serif);font-size:17px;letter-spacing:.06em;margin-bottom:12px}
+.menu-item{display:flex;align-items:center;gap:13px;padding:15px 14px;margin-bottom:7px;
+  background:var(--surface-2);border:1px solid var(--line-soft)}
+.menu-item:active{background:var(--surface-3)}
+.menu-item .ic{width:26px;height:26px;flex:0 0 auto;display:grid;place-items:center;
+  border:1px solid var(--bronze-deep);font-size:12px;color:var(--bronze)}
+.menu-item .lb{flex:1;font-size:15px}
+.menu-item .cnt{font-family:var(--mono);font-size:10px;color:#fff;background:var(--fire);
+  border-radius:9px;padding:1px 6px}
+
+.panel{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;
+  animation:slide .24s cubic-bezier(.2,.9,.3,1) both}
+@keyframes slide{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+.p-head{flex:0 0 auto;padding-top:var(--top);border-bottom:1px solid var(--line-soft);
+  background:var(--surface)}
+.p-head-in{display:flex;align-items:center;gap:12px;padding:11px 0}
+.p-title{flex:1;font-family:var(--serif);font-size:17px;letter-spacing:.08em}
+.p-close{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);
+  font-size:15px;color:var(--muted)}
+.p-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 0 40px}
+.p-tabs{display:flex;gap:6px;overflow-x:auto;padding:9px 0 10px}
+.p-tab{flex:0 0 auto;padding:6px 13px;border:1px solid var(--line-soft);font-size:12.5px;
+  color:var(--muted)}
+.p-tab.on{border-color:var(--bronze-dim);color:var(--bronze)}
+
+/* ── 通用块 ── */
+.sec{margin-bottom:22px}
+.sec-h{font-family:var(--mono);font-size:10px;letter-spacing:.24em;color:var(--bronze-dim);
+  padding-bottom:8px;border-bottom:1px solid var(--line-soft);margin-bottom:11px}
+.kv{display:flex;gap:10px;padding:5px 0;font-size:14px;align-items:baseline}
+.kv .k{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--faint);
+  flex:0 0 82px}
+.kv .v{flex:1;line-height:1.75}
+.kv .v.acc{color:var(--bronze)}
+.num{font-family:var(--mono);font-size:13px;letter-spacing:.02em}
+.stat{display:flex;align-items:center;gap:9px;padding:6px 0}
+.stat .sn{flex:0 0 76px;font-size:13px;color:var(--muted)}
+.stat .sb{flex:1;height:3px;background:var(--line-soft);position:relative;overflow:hidden}
+.stat .sf{position:absolute;inset:0 auto 0 0;background:var(--bronze-dim)}
+.stat .sv{flex:0 0 52px;text-align:right;font-family:var(--mono);font-size:11.5px;color:var(--paper)}
+.card{background:var(--surface);border:1px solid var(--line-soft);padding:13px;margin-bottom:9px}
+.card.unread{border-left:2px solid var(--bronze)}
+.card .ttl{font-size:14.5px;margin-bottom:4px}
+.card .meta{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.05em}
+.card .bd{font-size:13.5px;color:var(--muted);line-height:1.85;margin-top:7px;white-space:pre-wrap}
+.card .bd.mention{color:var(--paper)}
+.mtag{color:var(--bronze);font-family:var(--mono)}
+.empty{text-align:center;color:var(--faint);font-size:13px;padding:44px 20px;line-height:2}
+.field{width:100%;padding:12px;background:var(--surface-2);border:1px solid var(--line);
+  color:var(--paper);font-family:var(--sans);font-size:15px}
+.field:focus{outline:none;border-color:var(--bronze-dim)}
+textarea.field{min-height:190px;resize:vertical;font-family:var(--mono);font-size:13px;line-height:1.85}
+.btn{display:block;width:100%;padding:13px;background:var(--bronze);color:#100E14;
+  font-weight:600;letter-spacing:.08em;font-size:14.5px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:400}
+.btn.danger{background:transparent;border:1px solid var(--fire);color:var(--fire);font-weight:400}
+.row2{display:flex;gap:8px} .row2>*{flex:1}
+.tip{font-size:12.5px;color:var(--faint);line-height:1.85;margin:8px 0 14px}
+
+/* ── 首页 / 引导 ── */
+.center{flex:1;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;
+  padding:24px 0 34px}
+.mast{text-align:center;padding:8px 0 30px}
+.mast .glyph{font-family:var(--serif);font-size:clamp(50px,15vw,72px);color:var(--bronze);
+  line-height:1;letter-spacing:.1em}
+.mast h1{font-family:var(--serif);font-weight:400;font-size:clamp(17px,4.6vw,20px);
+  letter-spacing:.34em;margin:16px 0 0;color:var(--paper)}
+.mast .sub{font-family:var(--mono);font-size:10px;letter-spacing:.3em;color:var(--bronze-deep);margin-top:11px}
+.mast .note{font-size:12.5px;color:var(--faint);margin-top:15px;line-height:1.9}
+.step-h{font-family:var(--mono);font-size:10px;letter-spacing:.24em;color:var(--bronze-dim);margin-bottom:7px}
+.step-q{font-family:var(--serif);font-size:clamp(18px,5vw,21px);letter-spacing:.06em;margin-bottom:18px}
+.pick{display:block;width:100%;padding:14px;margin-bottom:8px;background:var(--surface);
+  border:1px solid var(--line-soft);text-align:center}
+.pick:active{background:var(--surface-2)}
+.pick .pl{font-size:15px}
+.pick .pd{font-size:12px;color:var(--faint);margin-top:4px;line-height:1.7}
+.pick.on{border-color:var(--bronze-dim);background:var(--surface-2)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/*═══════════════════════════════════════════════════════════════
+  龍族 · 文字模擬器　V29.6
+  统一生成程序：状态加载 → 场景构建 → 选项生成 → 锁定 → 叙事 → 输出
+  世界独立运转：时间、事件、邮件、论坛不依赖玩家行动
+═══════════════════════════════════════════════════════════════*/
+const VER="1.0";
+const TIMELINES={2006:"昔年旧影 · 钟声未起",2007:"黄金开端 · 王座之前",2008:"刀锋初现 · 雨夜将至",
+  2009:"火之晨曦 · 命运敲门",2010:"悼亡者之瞳 · 火中故人",2011:"黑月之潮 · 海与火之歌",
+  2012:"奥丁之渊 · 诸神黄昏序曲"};
+const BLOOD={S:100,"准S":92,A:85,B:65,C:45,D:30,E:20,G:12,"无":5};
+const FAMILY={"族长":100,"顶级继承人":96,"嫡系":85,"旁系":60,"普通":30,"无":10};
+const POST={"校长":100,"执行部部长":95,"教授":78,"高级执行专员":82,"执行专员":65,
+  "预备专员":45,"学生":30,"校工":15,"无":8};
+const STATEV={"在读":60,"在职":70,"正常":60,"受伤":40,"禁闭":25,"通缉":0,"叛逃":0};
+const PTIERS=[[90,"顶级"],[70,"高阶"],[50,"中阶"],[30,"基础"],[0,"受限"]];
+const RES={"顶级":5,"高阶":4,"中阶":3,"基础":2,"受限":1};
+const RADIUS={1:["公开","校园公告"],2:["公开","校园公告","课程","论坛公开区"],
+  3:["公开","校园公告","课程","论坛公开区","社团内部","任务简报"],
+  4:["公开","校园公告","课程","论坛公开区","社团内部","任务简报","执行部简报","冰窖目录"],
+  5:["公开","校园公告","课程","论坛公开区","社团内部","任务简报","执行部简报","冰窖目录","校董机密","编年史"]};
+const ID_TIERS=["普通","中产","精英","顶级"];
+
+/* ── 住所：同一所学院，住得起什么是分开的 ── */
+const HOUSING=[
+ {id:"dorm",min:0,name:"标准宿舍",tier:"普通",
+  desc:"三人间，铁架床，公共盥洗室在走廊尽头。热水按时供应，夜里能听见隔壁的呼噜声。",
+  service:"食堂统一安排",dining:"食堂排队打饭",rest:0.90,stress:0.0},
+ {id:"single",min:1,name:"单人宿舍",tier:"中产",
+  desc:"独立单间，带独卫。家具是学院统一采购的白蜡木，干净、无个性、够用。",
+  service:"优先安排，可选送餐",dining:"食堂优选或标准送餐",rest:1.00,stress:-0.02},
+ {id:"villa_std",min:1,name:"标准别墅",tier:"中产",
+  desc:"湖区外圈的联排小楼，两层，带一小块草坪。邻居很近，晚上能看见彼此的灯。",
+  service:"按需安排",dining:"标准送餐",rest:1.03,stress:-0.03},
+ {id:"villa_fine",min:2,name:"高级别墅",tier:"精英",
+  desc:"独栋，落地窗正对湖面。装修可自选风格，壁炉是真的能烧的。车库两个泊位。",
+  service:"专人负责，按需调度",dining:"校工部按菜单送餐，食盒配送",rest:1.09,stress:-0.06},
+ {id:"villa_top",min:3,name:"顶级别墅",tier:"顶级",
+  desc:"湖畔最深处那一栋，设计师全程定制。橡木、黄铜、羊毛与亚麻，没有一件亮色金属。"+
+       "管家常驻，私厨按你的口味备餐，车库里是家族提前运抵的车。",
+  service:"专属管家常驻",dining:"私人厨房，专属厨师按需备餐",rest:1.15,stress:-0.10}
+];
+const tierIdx=t=>Math.max(0,ID_TIERS.indexOf(t));
+
+const INTIMACY=[[150,"深度羁绊"],[110,"恋人"],[90,"暧昧"],[70,"挚友"],[50,"朋友"],
+  [35,"熟人"],[20,"同学或同事"],[10,"认识"],[0,"陌生人"],[-1e9,"敌意"]];
+const SUSP=[[80,"红色"],[60,"橙色"],[30,"黄色"],[0,"绿色"]];
+
+const YANLING=[["皇帝","01","精神与言灵","特殊","黑王尼德霍格"],["血系结罗","02","感知","低","万博倩"],
+ ["鬼胜","09","强化","中","落叶"],["催眠","14","精神","低至中","樱井小暮、富山雅史"],
+ ["阴雷","17","风系","低","原著"],["炽日","28","火系","低","雷蒙德"],["王选之侍","29","强化","中","原著"],
+ ["真空之蛇","37","感知","中","曼施坦因、叶胜"],["戒律","39/106","压制","低（实战高）","守夜人"],
+ ["阴流","41","风系","中","矢吹樱"],["深血","47","血统","未知","纽约死侍"],
+ ["镰鼬","59","风系","中或低","凯撒、路山彦、路明非"],["吸血镰","59+","风系","中至高级","凯撒暴血"],
+ ["无尘之地","66","风系","高","曼斯、帕西"],["冥照","69","精神","中","酒德麻衣"],
+ ["刹那","72","强化","中至高级","犬山贺、夏洛子爵"],["风王之瞳","74","风系","高危","耶梦加得"],
+ ["炽","77","火系","未知","兰斯洛特"],["剑御","82","精神与金属","中","苏茜"],
+ ["时间零","84","时间","极高","昂热、楚天骄"],["青铜御座","87","强化","中","芬格尔"],
+ ["君焰","89","火系","高危","楚子航、康斯坦丁"],["梦貘","91","精神","高危","源稚女"],
+ ["王权","92","重力","高危","源稚生"],["天地为炉","96","炼金与金属","中至高级","耶梦加得"],
+ ["黑日","110","火系","高危","上杉越"],["审判","111","精神与因果","极危","上杉绘梨衣"],
+ ["莱茵","112","元素","灭世","梅涅克·卡塞尔"],["烛龙","114","火系","灭世","青铜与火之王"],
+ ["归墟","115","水系","灭世","海洋与水之王"],["因陀罗之怒","116","雷系","灭世","天空与风之王"],
+ ["湿婆业舞","117","灭世","灭世","芬里厄"],["神谕","121","精神","特殊或神级","白王"]];
+
+const CANON={"路明非":{y:2009,yl:"皇帝（不自知）",tone:"自卑与骄傲共存，怯懦与勇敢交替",tier:"普通",b:"S",f:"普通"},
+ "楚子航":{y:2008,yl:"君焰",tone:"沉默、自律、悲伤",tier:"中产",b:"A",f:"普通"},
+ "凯撒·加图索":{y:2007,yl:"镰鼬",tone:"骄傲、决断、孤独",tier:"顶级",b:"A",f:"顶级继承人"},
+ "诺诺·陈墨瞳":{y:2008,yl:"未知",tone:"自由、敏锐、疼痛",tier:"精英",b:"A",f:"嫡系"},
+ "芬格尔·冯·弗林斯":{y:2001,yl:"青铜御座",tone:"颓废、狡黠、忠诚",tier:"普通",b:"G",f:"旁系"},
+ "兰斯洛特":{y:2007,yl:"炽",tone:"可靠、稳重、辅佐者",tier:"精英",b:"A",f:"嫡系"},
+ "苏茜":{y:2007,yl:"剑御",tone:"沉默、专注、暗藏",tier:"中产",b:"B",f:"普通"},
+ "夏弥":{y:2010,yl:"风王之瞳（模仿）",tone:"伪装、孤独、毁灭",tier:"中产",b:"S",f:"无"},
+ "零":{y:2009,yl:"未知",tone:"沉默、执拗",tier:"中产",b:"B",f:"普通"},
+ "奇兰":{y:2009,yl:"未知",tone:"张扬、机敏",tier:"精英",b:"A",f:"嫡系"}};
+const FACULTY=["昂热","弗拉梅尔","施耐德","古德里安","曼施坦因","曼斯·龙德施泰特","富山雅史"];
+const LION={2006:"上一代体系",2007:"上一代体系",2008:"上一代体系",2009:"楚子航",2010:"楚子航",2011:"楚子航",2012:"楚子航"};
+
+const COURSES=["龙族谱系学","言灵学","格斗术","炼金机械学","暗杀与潜入","射击训练",
+ "血统控制与暴走抑制","龙文研究","体能极限训练","炼金药剂学"];
+const ELECTIVES=["实战模拟","炼金武器改装","野外生存","情报收集","心理抗压","龙类解剖",
+ "古文破译","冷兵器专精","狙击理论","潜入伪装","战场救护","炼金阵图"];
+
+/* ── 技能：全部量化，训练会动 ── */
+const SKILLS=["近身格斗","刀剑术","短兵匕首","手枪","步枪狙击","炼金术","潜入伪装",
+ "情报收集","战术推演","医疗救护","龙文研究","言灵操控"];
+const SKILL_BAND=[[80,"精通"],[50,"熟练"],[20,"基础"],[0,"未入门"]];
+const HABITS=["清晨慢跑","睡前洗澡","随身带钢笔","咖啡不加糖","整理桌面","耳机不离身","记笔记","午后小睡"];
+const TRAITS=["沉默","急躁","谨慎","热忱","冷淡","自嘲","强势","怯懦","务实","浪漫"];
+const GIVEN=["Anna","Erik","临","翔太","Luca","Irina","Sean","Beatriz","Karim","知夏","Milan"];
+const SURNAMES=["Weber","Lindqvist","陈","佐藤","Moretti","Volkov","O'Brien","Silva","Haddad"];
+
+/* ── 每分钟速率 ── */
+const RATES={
+ "静息":{体力:-.03,饥饿:.06,疲劳:.02,专注:-.01},
+ "步行":{体力:-.09,饥饿:.09,疲劳:.05},
+ "上课":{体力:-.05,饥饿:.08,疲劳:.06,专注:-.08,压力:.03},
+ "自习":{体力:-.04,饥饿:.08,疲劳:.05,专注:-.06},
+ "训练":{体力:-.38,饥饿:.18,疲劳:.22,力量:.004,耐力:.004,敏捷:.003,压力:.04},
+ "社交":{体力:-.04,饥饿:.07,疲劳:.03,压力:-.04},
+ "用餐":{饥饿:-2.2,体力:.3,压力:-.05,疲劳:-.02},
+ "睡眠":{体力:.21,饥饿:.04,疲劳:-.21,精神:.02,压力:-.06,专注:.1},
+ "洗澡":{疲劳:-.35,专注:.4,压力:-.12,体力:.05},
+ "移动中":{体力:-.06,饥饿:.08,疲劳:.03}};
+
+/* ── 地点图：自由移动 ── */
+const PLACES={
+ station:{n:"芝加哥联合车站",env:["大厅穹顶的天光","长椅","报站广播","行李轮子的声音"],area:"生活"},
+ train:{n:"开往学院的列车",env:["车窗外的树线","车厢连接处的风","对座的行李"],area:"生活"},
+ gate:{n:"学院主校门",env:["铁艺校门","门房的窗口","公告栏","通往湖区的石板路"],area:"行政"},
+ home:{n:"住所",env:["窗","灯","桌面","门厅"],area:"生活"},
+ canteen:{n:"学院食堂",env:["长条餐桌","打饭窗口","餐盘回收处","窗外的草坪"],area:"后勤"},
+ main:{n:"教学楼主楼",env:["回廊","阶梯教室的门","公告板","楼梯间的窗"],area:"教学"},
+ lib:{n:"学院图书馆",env:["高书架","阅览桌的绿灯","检索终端","旧纸的味道"],area:"信息"},
+ gym:{n:"训练馆",env:["垫子","器械区","更衣室","馆顶的灯"],area:"教学"},
+ lake:{n:"湖畔步道",env:["湖面","风","长椅","碎石路"],area:"生活"},
+ club:{n:"社团楼",env:["布告墙","琴房传出的声音","狭窄楼梯"],area:"社交"},
+ med:{n:"医务室",env:["消毒水的味道","白色隔帘","药柜"],area:"后勤"},
+ psy:{n:"心理辅导室",env:["靠窗的沙发","书架","茶几上的水杯"],area:"心理"},
+ exec:{n:"执行部楼层",env:["刷卡门禁","简报室","走廊尽头的灯"],area:"执行",perm:50}};
+const WALK={"gate|home":10,"gate|main":12,"gate|lake":5,"home|canteen":12,"home|main":8,
+ "home|lib":6,"home|lake":3,"canteen|main":5,"canteen|lib":6,"main|lib":4,"main|gym":7,
+ "main|exec":3,"main|club":6,"main|med":6,"main|psy":8,"gym|med":5,"lib|club":7,
+ "lake|gym":9,"lake|club":8,"gate|canteen":14,"home|gym":11,"lib|psy":6,"canteen|club":7};
+function walkTime(a,b){return WALK[a+"|"+b]??WALK[b+"|"+a]??14;}
+function reachable(from){
+  if(from==="station")return[];if(from==="train")return[];
+  return Object.keys(PLACES).filter(p=>p!==from&&p!=="station"&&p!=="train");
+}
+
+/* ── 动作库 ── */
+const ACT=(id,label,o={})=>Object.assign({id,label,act:"静息",min:10,tags:[]},o);
+const ACTIONS={};[
+ ACT("s_drink","在小卖部买一杯热饮",{min:8,eff:{寒冷:-6,压力:-1.5},place:"station"}),
+ ACT("s_book","去候车厅旁的书店翻翻",{min:20,place:"station"}),
+ ACT("s_watch","坐在长椅上看往来的旅客",{min:15,obs:25,place:"station"}),
+ ACT("s_chat","跟同样拖行李的同校生搭话",{act:"社交",min:15,place:"station"}),
+ ACT("s_hand","翻开学院手册的入学须知",{act:"自习",min:10,info:"校园公告",place:"station"}),
+ ACT("s_board","走去CC1000乘车点登车",{act:"移动中",min:25,goto:"train",tags:["推进"],place:"station"}),
+ ACT("t_sleep","靠着车窗睡一会儿",{act:"睡眠",min:120,place:"train"}),
+ ACT("t_look","看窗外掠过的树线",{min:20,obs:20,place:"train"}),
+ ACT("t_arrive","到站，随人流走出车厢",{act:"移动中",min:15,goto:"gate",tags:["推进"],place:"train"}),
+ ACT("g_reg","在门房登记，领取诺玛终端",{min:15,info:"校园公告",once:"报到",place:"gate"}),
+ ACT("g_board","看公告栏上贴的日程",{act:"自习",min:8,obs:20,place:"gate"}),
+ ACT("h_unpack","把行李摊开，把东西归位",{min:40,once:"归置",selfService:1,place:"home"}),
+ ACT("h_unpack_srv","清点随身的几样东西，其余的已经有人归置好了",
+   {min:12,once:"归置",house:["villa_fine","villa_top"],place:"home"}),
+ ACT("h_shower","去浴室冲个澡",{act:"洗澡",min:20,place:"home"}),
+ ACT("h_sleep","上床睡觉",{act:"睡眠",min:480,hours:[20,30],place:"home"}),
+ ACT("h_nap","躺下小睡",{act:"睡眠",min:90,place:"home"}),
+ ACT("h_norma","叫诺玛，问今天的安排",{min:5,place:"home"}),
+ ACT("h_read","在自己房间看书",{act:"自习",min:60,skill:{"龙文研究":.25},place:"home"}),
+ ACT("h_butler","让管家把明天的安排报一遍",{min:8,house:"villa_top",place:"home"}),
+ ACT("h_chef","跟厨师说一声今晚想吃什么",{min:6,house:["villa_fine","villa_top"],place:"home"}),
+ ACT("h_tidy","把桌面重新收拾一遍",{min:15,place:"home"}),
+ ACT("h_garage_self","去车库把车擦一遍",{min:35,eff:{压力:-7},needs:"座驾",
+   selfService:1,house:["single","villa_std"],place:"home"}),
+ ACT("h_garage_look","去车库站一会儿，看那两辆车",{min:15,eff:{压力:-5},needs:"座驾",
+   house:["villa_fine","villa_top"],place:"home"}),
+ ACT("h_car_out","让人把车开到门口",{min:8,needs:"座驾",
+   house:["villa_top"],place:"home"}),
+ ACT("c_break","在窗口打一份早餐",{act:"用餐",min:12,hours:[6,10],place:"canteen"}),
+ ACT("c_meal","端一份正餐找位置坐下",{act:"用餐",min:25,place:"canteen"}),
+ ACT("c_alone","找角落的位子一个人吃",{act:"用餐",min:20,place:"canteen"}),
+ ACT("c_join","端着餐盘坐到熟人那桌",{act:"社交",min:25,place:"canteen"}),
+ ACT("m_class","进教室上课",{act:"上课",min:90,hours:[8,18],info:"课程",skill:{"龙文研究":.18,"炼金术":.12},place:"main"}),
+ ACT("m_office","去办公室找教授问问题",{act:"社交",min:20,hours:[9,17],place:"main"}),
+ ACT("m_notice","看走廊尽头的选修课公告",{act:"自习",min:8,obs:20,place:"main"}),
+ ACT("l_read","找一张空桌坐下看书",{act:"自习",min:60,skill:{"龙文研究":.3},place:"lib"}),
+ ACT("l_search","在检索台查资料",{act:"自习",min:30,skill:{"情报收集":.28},place:"lib"}),
+ ACT("l_dragon","调阅龙文研究区的资料",{act:"自习",min:45,info:"任务简报",perm:40,skill:{"龙文研究":.55},place:"lib"}),
+ ACT("l_forum","用终端刷一会儿论坛",{min:20,info:"论坛公开区",place:"lib"}),
+ ACT("gy_warm","换衣服做热身",{act:"训练",min:20,place:"gym"}),
+ ACT("gy_fight","上垫子练格斗",{act:"训练",min:60,train:"格斗术",skill:{"近身格斗":.7},place:"gym"}),
+ ACT("gy_blade","练刀，走一遍套路",{act:"训练",min:50,train:"格斗术",skill:{"刀剑术":.75,"近身格斗":.15},place:"gym"}),
+ ACT("gy_run","跑圈做体能",{act:"训练",min:45,train:"体能极限训练",skill:{"近身格斗":.2},place:"gym"}),
+ ACT("gy_range","去靶场打几组",{act:"训练",min:40,train:"射击训练",skill:{"手枪":.6,"步枪狙击":.3},place:"gym"}),
+ ACT("k_walk","沿湖岸慢慢走",{act:"步行",min:30,eff:{压力:-6},place:"lake"}),
+ ACT("k_sit","在长椅上坐着，什么也不干",{min:25,eff:{压力:-4},tags:["静止"],place:"lake"}),
+ ACT("k_run","沿湖跑一圈",{act:"训练",min:35,skill:{"近身格斗":.12},place:"lake"}),
+ ACT("cl_look","看社团招新的布告墙",{min:12,obs:20,place:"club"}),
+ ACT("cl_join","进去跟社团的人聊两句",{act:"社交",min:30,place:"club"}),
+ ACT("md_treat","让校医处理伤口",{min:30,eff:{生命:12,流血:-25},place:"med"}),
+ ACT("md_check","做一次身体检查",{min:25,place:"med"}),
+ ACT("py_talk","做一次心理咨询",{act:"社交",min:50,eff:{压力:-22,精神:6},place:"psy"}),
+ ACT("ex_brief","领取当前的任务简报",{min:15,perm:50,info:"执行部简报",place:"exec"}),
+ ACT("ex_apply","向诺玛提交冰窖装备申请",{min:15,perm:50,info:"冰窖目录",place:"exec"})
+].forEach(a=>ACTIONS[a.id]=a);
+
+/*═══ 工具 ═══*/
+const q=x=>Math.round((x+1e-9)*100)/100;
+const cl=(x,a=0,b=100)=>q(Math.min(b,Math.max(a,x)));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const pad=n=>String(n).padStart(2,"0");
+const esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const $=s=>document.querySelector(s);
+
+/*═══ 状态 ═══*/
+let S=null;
+const KEY="dragonraja:v3";
+function newStats(){return{生命:100,体力:100,饥饿:20,力量:50,敏捷:50,精神:50,耐力:50,
+ 身体完整度:100,血统觉醒度:0,疲劳:0,压力:0,专注:70,恐惧:0,醉意:0,寒冷:0,炎热:0,中毒:0,流血:0,骨折:0};}
+function newSkills(){const o={};SKILLS.forEach(k=>o[k]=q(8+Math.random()*6));return o;}
+const BASEK=["生命","体力","饥饿","力量","敏捷","精神","耐力","身体完整度","血统觉醒度"];
+const EXTRAK=["疲劳","压力","专注","恐惧","醉意","寒冷","炎热","中毒","流血","骨折"];
+
+/* 综合权限值 = 血统 .28 + 家族地位 .30 + 职务 .17 + 履历 .10 + 状态 .05 + 家族影响力 .10
+   家族影响力：父母在秘党的位置。校董、评议长、族长这类身份是实打实的权限来源，
+   原先只算「家族地位」等于把它漏掉了，导致顶级世家的新生和普通新生差不了多少。
+   履历给嫡系与继承人一个下限：自幼受家族体系培养，不是零。 */
+const INFLUENCE={"顶级":80,"精英":55,"中产":30,"普通":10};
+const infl=c=>c.家族影响力??(INFLUENCE[c.身份层级]??20);
+const tenureOf=c=>{
+  const floor=(c.家族地位==="族长"||c.家族地位==="顶级继承人")?30:(c.家族地位==="嫡系"?20:0);
+  return Math.max(floor,Math.min(100,(c.履历年限||0)*10));
+};
+const perm=c=>q(BLOOD[c.血统等级]*.28+FAMILY[c.家族地位]*.30+POST[c.职务]*.17+
+  tenureOf(c)*.10+STATEV[c.当前状态]*.05+infl(c)*.10);
+const ptier=c=>{const p=perm(c);for(const[l,n]of PTIERS)if(p>=l)return n;return "受限";};
+const radius=c=>RADIUS[RES[ptier(c)]];
+const sees=(c,t)=>!t||radius(c).includes(t);
+const house=c=>HOUSING.find(h=>h.id===c.住所)||HOUSING[0];
+const band=(v,t)=>{for(const b of t)if(v>=b[0])return b[1];return t[t.length-1][1];};
+
+/*═══ 时间 ═══*/
+const D=()=>new Date(S.world.now);
+const slotOf=h=>h<6?"深夜":h<12?"上午":h<18?"下午":"晚上";
+const phase=()=>{const h=D().getUTCHours();return (h>=5&&h<6)||(h>=18&&h<19)?"晨昏":(h>=6&&h<18)?"白天":"夜晚";};
+const fmtDate=()=>{const d=D();return `${d.getUTCFullYear()}.${pad(d.getUTCMonth()+1)}.${pad(d.getUTCDate())}`;};
+const fmtTime=()=>{const d=D();return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;};
+const WEEK=["日","一","二","三","四","五","六"];
+
+function advance(mins,activity){
+  const r=RATES[activity]||RATES["静息"], st=S.pc.stats, h=house(S.pc);
+  for(let i=0;i<mins;i++){
+    for(const k in r){
+      let v=r[k];
+      if(activity==="睡眠"&&(k==="体力"||k==="疲劳"))v*=h.rest;
+      if(k==="压力"&&v<0)v+=h.stress;
+      st[k]=cl(st[k]+v);
+    }
+    if(st.饥饿>=85)st.体力=cl(st.体力-.06);
+    if(st.饥饿>=97)st.生命=cl(st.生命-.03);
+    if(st.流血>0)st.生命=cl(st.生命-.02*st.流血/10);
+    S.world.now+=6e4;
+  }
+  if(activity==="睡眠"){
+    if(mins>=480){st.体力=cl(st.体力+20*h.rest);st.疲劳=cl(st.疲劳-20*h.rest);}
+    else if(mins>=240){st.体力=cl(st.体力+10*h.rest);st.疲劳=cl(st.疲劳-10*h.rest);}
+  }
+  decay(); runWorld();
+}
+function decay(){
+  for(const k in S.relations){const r=S.relations[k];
+    if(r.lastI&&S.world.now-r.lastI>=864e5){const d=Math.floor((S.world.now-r.lastI)/864e5);
+      r.亲密度=q(r.亲密度-.35*d);r.lastI=S.world.now;}
+    if(r.怀疑值>0&&r.lastS&&S.world.now-r.lastS>=864e5){const d=Math.floor((S.world.now-r.lastS)/864e5);
+      const lv=r.怀疑值>=80?4:r.怀疑值>=60?3:r.怀疑值>=30?2:1;
+      r.怀疑值=q(Math.max(0,r.怀疑值-Math.max(r.频次||1,1)*lv*.35*d));r.lastS=S.world.now;}
+  }
+}
+
+/*═══ 技能与训练 ═══*/
+function gainSkill(name,base){
+  const cur=S.pc.skills[name]??0;
+  const g=q(base*(1-cur/110)*(0.85+Math.random()*0.35));
+  S.pc.skills[name]=cl(cur+g);
+  return g;
+}
+const HURT={"格斗术":["肌肉拉伤","骨裂"],"体能极限训练":["疲劳损伤","体力透支"],"射击训练":["虎口挫伤"]};
+function trainCheck(course){
+  const st=S.pc.stats, body=(st.体力+st.身体完整度)/200, focus=st.专注/100;
+  const risk=cl(60*(1-body*.5)*(1-focus*.3));
+  if(Math.random()*100>=risk)return{ok:true,risk};
+  const kind=pick(HURT[course]||["肌肉拉伤"]), dmg=q(risk*.22);
+  st.生命=cl(st.生命-dmg);st.身体完整度=cl(st.身体完整度-dmg*.6);st.体力=cl(st.体力-dmg*1.1);
+  if(kind==="骨裂")st.骨折=cl(st.骨折+20);
+  return{ok:false,kind,dmg,risk};
+}
+
+/*═══ 世界事件：独立于玩家运转 ═══*/
+function buildSchedule(y){
+  const E=[], at=(m,d,h,mi)=>Date.UTC(y,m-1,d,h,mi||0);
+  const mail=(t,from,subj,body)=>({t,id:"m"+t,mail:{from,subj,body}});
+  const todo=(t,title,due,note)=>({t,id:"d"+t+title,todo:{title,due,note}});
+  E.push(mail(at(9,1,12),"诺玛","入学报到指引",
+    "报到手续于主校门门房办理。请携带录取通知。终端将在登记后激活。"));
+  E.push(mail(at(9,2,9),"诺玛","新生分级测试安排",
+    "血统等级复核与体能基线测试定于九月十日上午九时，训练馆。缺席者视为弃权。"));
+  E.push(todo(at(9,2,9),"新生分级测试",at(9,10,9),"训练馆 · 血统复核与体能基线"));
+  E.push(mail(at(9,3,8),"学院办公室","开学典礼",
+    "开学典礼今日九时于礼堂举行。校长将出席。着装整洁。"));
+  E.push({t:at(9,3,9),id:"e_open",note:"礼堂方向传来钟声。开学典礼开始了。",
+    forum:{board:"校园活动",author:"匿名",title:"典礼上校长又念了那段名单",body:"每年都念。念到最后没人说话。"}});
+  E.push(mail(at(9,8,10),"教务","课程表已下发","必修十门已锁定，选修最多三门，两周内确认。"));
+  E.push(todo(at(9,8,10),"确认选修课",at(9,22,17),"教务系统 · 最多三门"));
+  E.push({t:at(9,10,9),id:"e_test",note:"训练馆今天开着全部的灯，新生排了很长的队。"});
+  E.push({t:at(10,14,20),id:"e_freeday",note:"公告栏换了新海报：自由一日。学生会与狮心会又要打一场。",
+    forum:{board:"校园活动",author:"匿名",title:"自由一日押谁赢",body:"狮心会那边今年阵容整齐。学生会有钱。"},
+    mail:{from:"学生会",subj:"自由一日 · 参与登记",body:"传统项目。自愿参加，伤者自负。登记于社团楼。"}});
+  E.push({t:at(11,5,19),id:"e_mid",note:"图书馆的位子从下午起就没空过。期中周到了。",
+    todo:{title:"期中考核",due:at(11,12,9),note:"必修十门 · 笔试与实操"}});
+  E.push({t:at(12,20,17),id:"e_xmas",note:"湖面结了薄冰。宿舍楼陆续熄灯，圣诞假开始了。"});
+  const canon={
+    2007:[{t:at(9,4,15),id:"c07",note:"新生里那个加图索家的少年被围了一圈人。他谁也没多看。"}],
+    2008:[{t:at(9,4,15),id:"c08a",note:"报到处站着一个很高的东方少年，一个人，没带多少行李。"},
+          {t:at(11,18,22),id:"c08b",note:"下了整夜的雨。有人说高架桥那边出了事，执行部连夜出车。"}],
+    2009:[{t:at(9,4,15),id:"c09a",note:"有个中国新生在报到处排错了队，被叫了三次名字。"},
+          {t:at(9,20,10),id:"c09b",note:"狮心会换届了。名单上是楚子航。",
+           forum:{board:"校园活动",author:"匿名",title:"狮心会新会长",body:"意料之中。他一句话没说就走了。"}},
+          {t:at(11,2,8),id:"c09c",note:"执行部整层封了。走廊尽头的灯亮了一整夜。",
+           mail:{from:"诺玛",subj:"权限提示",body:"部分区域临时提升至高阶权限。低于该权限者请勿靠近。"}}],
+    2010:[{t:at(9,4,15),id:"c10",note:"新生里有个很小的女孩，一个人拖着箱子，笑得很轻。"}],
+    2011:[{t:at(10,1,9),id:"c11",note:"海洋学的课临时加了课时。没人解释为什么。"}],
+    2012:[{t:at(9,15,20),id:"c12",note:"北欧方向的通讯延迟了两天。诺玛只说线路维护。"}]};
+  (canon[y]||[]).forEach(e=>E.push(e));
+  for(let w=0;w<15;w++){
+    const t=at(9,8,8)+w*7*864e5;
+    E.push(mail(t,"诺玛","本周课表",`第${w+1}周课表已同步至终端。必修不可调课。`));
+  }
+  return E.sort((a,b)=>a.t-b.t);
+}
+function runWorld(){
+  const W=S.world, out=[];
+  for(const e of W.schedule){
+    if(e.fired||e.t>W.now)continue;
+    e.fired=true;
+    if(e.mail){S.mail.unshift({from:e.mail.from,subj:e.mail.subj,body:e.mail.body,t:e.t,unread:true});S.notify.mail++;}
+    if(e.todo){S.todos.push({title:e.todo.title,due:e.todo.due,note:e.todo.note,done:false});}
+    if(e.forum){S.forum.unshift({board:e.forum.board,author:e.forum.author,title:e.forum.title,
+      body:e.forum.body,t:e.t,mention:false});}
+    if(e.note)out.push(e.note);
+  }
+  if(W.now-W.lastForum>=108e5){       // 每三小时论坛有新帖
+    W.lastForum=W.now; forumTick();
+  }
+  if(out.length)W.pending=(W.pending||[]).concat(out);
+}
+const FORUM_SEED=[
+ ["灌水区","食堂三楼的汤今天是咸的","昨天是淡的。前天没有汤。"],
+ ["灌水区","湖边别墅区的灯几点熄","有人说那边不熄灯。有钱人不用早八。"],
+ ["格斗录像","新生分级测试的片段","有个人三十秒摞倒了两个学长。谁认识。"],
+ ["社团招新","炼金社还差两个人","会拿扳手就行，血统不限。"],
+ ["八卦与表白","图书馆四楼靠窗那位","每天下午都在。不敢搭话。"],
+ ["龙文研究","这段铭文的断句求助","第三行的分隔符是不是漏刻了。"],
+ ["通缉与警告","别去C区地下二层","门是坏的，不是没锁。"],
+ ["执行部简报","近期外勤减员通报","三组减员两人。名字不公开。"],
+ ["黑市信息","有人收旧型号炼金弹匣吗","价好说。别问来路。"]];
+function forumTick(){
+  const s=pick(FORUM_SEED);
+  const mention=Math.random()<0.14&&S.pc;
+  S.forum.unshift({board:s[0],author:"匿名"+Math.floor(1000+Math.random()*9000),
+    title:s[1],body:mention?s[2]+`\n（有人在楼下@了${S.pc.name}）`:s[2],
+    t:S.world.now,mention});
+  if(mention)S.notify.forum++;
+  if(S.forum.length>80)S.forum.length=80;
+}
+function todoDue(){
+  return S.todos.filter(t=>!t.done&&t.due-S.world.now<=864e5).length;
+}
+
+/*═══ 习惯自动判定 ═══*/
+function noteHabit(o){
+  if(!o.min||o.tags.includes("移动"))return null;
+  const slot=slotOf(D().getUTCHours()), key=slot+"|"+(o.habitKey||o.id);
+  S.pc.habitCounts[key]=(S.pc.habitCounts[key]||0)+1;
+  if(S.pc.habitCounts[key]===3&&!S.pc.habits.some(h=>h.key===key)){
+    S.pc.habits.push({key,slot,label:o.label,actionId:o.id,custom:!!o.custom,
+      act:o.act,min:o.min,skill:o.skill,eff:o.eff});
+    return `${slot}${o.label} —— 重复三次，已记为习惯`;
+  }
+  return null;
+}
+function habitFor(slot,placeId){
+  return S.pc.habits.filter(h=>h.slot===slot).map(h=>{
+    if(h.custom)return{...h,id:"hb_"+h.key,label:h.label,tags:["习惯"],custom:true};
+    const a=ACTIONS[h.actionId];
+    if(!a||a.place!==placeId)return null;
+    return{...a,tags:[...a.tags,"习惯"]};
+  }).filter(Boolean);
+}
+
+/*═══ 选项生成 ═══*/
+class Abort extends Error{}
+function genOptions(){
+  const pc=S.pc, W=S.world, h=D().getUTCHours(), placeId=W.place;
+  const P=PLACES[placeId];
+  if(P.perm&&perm(pc)<P.perm)throw new Abort("当前场景超出角色权限");
+  const pool=[];
+  for(const id in ACTIONS){
+    const a=ACTIONS[id];
+    if(a.place!==placeId)continue;
+    if(a.hours){const hh=h<a.hours[0]&&a.hours[1]>24?h+24:h;if(!(hh>=a.hours[0]&&hh<a.hours[1]))continue;}
+    if(a.perm&&perm(pc)<a.perm)continue;
+    if(a.info&&!sees(pc,a.info))continue;
+    if(a.obs&&!(pc.stats.专注>=a.obs&&pc.stats.精神>=15))continue;
+    if(a.once&&W.done.includes(a.once))continue;
+    if(a.house){const ok=Array.isArray(a.house)?a.house.includes(pc.住所):pc.住所===a.house;if(!ok)continue;}
+    if(a.needs&&!pc[a.needs])continue;
+    // 后勤标准是「专人常驻」时，亲自动手的杂务由管家处理，不作为选项呈现
+    if(a.selfService&&house(pc).id==="villa_top")continue;
+    if(a.tierMax&&tierIdx(pc.身份层级)>a.tierMax)continue;
+    pool.push(a);
+  }
+  // 同一件事只保留最贴合身份的那个版本：
+  // 有专人负责的写法与亲自动手的写法不能同时出现在一个人面前
+  const byOnce={};
+  for(const a of pool){
+    if(!a.once)continue;
+    const spec=(a.house?2:0)+(a.needs?1:0)+(a.selfService?-1:0);
+    if(!byOnce[a.once]||spec>byOnce[a.once].spec)byOnce[a.once]={a,spec};
+  }
+  const dropped=new Set();
+  for(const a of pool)if(a.once&&byOnce[a.once].a!==a)dropped.add(a.id);
+  const pool2=pool.filter(a=>!dropped.has(a.id));
+  pool.length=0;pool.push(...pool2);
+
+  const slot=slotOf(h);
+  const habits=habitFor(slot,placeId);
+  const habitIds=habits.map(x=>x.id);
+  const rest=pool.filter(a=>!habitIds.includes(a.id));
+  const t=W.turn||0, rot=arr=>arr.length?arr.slice(t%arr.length).concat(arr.slice(0,t%arr.length)):arr;
+  // 「推进」类动作永远保留一个名额：车站与列车没有「去别处」，被挤掉就出不去了
+  const prog=rot(rest.filter(a=>a.tags.includes("推进")));
+  const others=rest.filter(a=>!a.tags.includes("推进"));
+  // 只有你这个身份才有的事（管家、私厨、车库）排在前面：阶层差别应当一眼看见
+  const daily=rot(others.filter(a=>a.house||a.needs)).concat(rot(others.filter(a=>!(a.house||a.needs))));
+  const slots=Math.max(1,4-Math.min(2,habits.length));
+  let body=daily.slice(0,slots-(prog.length?1:0));
+  body=body.concat(prog.slice(0,slots-body.length));
+  let picked=habits.slice(0,2).concat(body);
+  if(!picked.length&&placeId!=="station"&&placeId!=="train")picked=[];
+  const opts=picked.map((a,i)=>({...a,no:i+1}));
+  if(reachable(placeId).length)opts.push({id:"__move",label:"去别处",tags:["移动"],no:opts.length+1});
+  opts.push({id:"__custom",label:"自己决定做什么",tags:["自定义"],no:opts.length+1});
+  S.lastOptions=opts;
+  return opts;
+}
+
+/*═══ 叙事 ═══*/
+const HW=[[5,"深夜"],[8,"清晨"],[11,"上午"],[13,"中午"],[18,"下午"],[19,"傍晚"],[23,"夜里"],[24,"深夜"]];
+const hourWord=h=>{for(const[k,w]of HW)if(h<k)return w;return "深夜";};
+function narrate(locked){
+  const P=PLACES[S.world.place];
+  const name=S.world.place==="home"?house(S.pc).name:P.n;
+  let t=`${hourWord(D().getUTCHours())}的${name}，${pick(P.env)}。`;
+  if(locked&&locked.length)t+=locked.slice(0,2).map(o=>o.label).join("，")+"。";
+  const hb=S.pc.habits.filter(h=>h.slot===slotOf(D().getUTCHours()));
+  if(hb.length&&Math.random()<.5)t+=`${pick(hb).label}的习惯还在。`;
+  else if(S.pc.习惯Text&&Math.random()<.3)t+=`${pick(S.pc.习惯Text)}的习惯还在。`;
+  if(t.length<=80)return t;
+  let o="";for(const p of t.split("。").filter(Boolean)){if(o.length+p.length+1>80)break;o+=p+"。";}
+  return o||t.slice(0,79)+"。";
+}
+
+/*═══ 执行 ═══*/
+const GUESS=[[/睡|躺|休息/,"睡眠",60],[/练|训|跑|打拳|挥刀|射击/,"训练",50],[/吃|喝|饭|餐/,"用餐",25],
+ [/看书|读|学|写|抄|背/,"自习",50],[/走|去|逛|散步/,"步行",25],[/聊|找|问|拜访|谈/,"社交",25],
+ [/洗澡|冲澡/,"洗澡",20]];
+function guessCustom(text){
+  let act="静息",min=30;
+  for(const[re,a,m]of GUESS)if(re.test(text)){act=a;min=m;break;}
+  const mm=text.match(/(\d+)\s*(分钟|小时)/);
+  if(mm)min=+mm[1]*(mm[2]==="小时"?60:1);
+  return{act,min:Math.min(min,600)};
+}
+function runTurn(nums,customText){
+  const cur={};S.lastOptions.forEach(o=>cur[o.no]=o);
+  if(!nums.length)throw new Abort("没有选中任何行动");
+  const locked=nums.map(n=>{
+    const o=cur[n];if(!o)throw new Abort("编号不在当前选项中");
+    if(o.id==="__custom"){
+      if(!customText||!customText.trim())throw new Abort("自定义行动缺少内容");
+      const g=guessCustom(customText);
+      return{...o,label:customText.trim(),act:g.act,min:g.min,custom:true,
+        habitKey:"c_"+customText.trim().slice(0,10)};
+    }
+    return o;
+  });
+  const echo=[];
+  locked.forEach((o,i)=>{
+    echo.push(`<b>[${i+1}/${locked.length}]</b> ${esc(o.label)}`);
+    if(o.min)advance(o.min,o.act);
+    if(o.eff)for(const k in o.eff)S.pc.stats[k]=cl(S.pc.stats[k]+o.eff[k]);
+    if(o.skill)for(const k in o.skill){
+      const g=gainSkill(k,o.skill[k]);
+      if(g>=0.01)echo.push(`　　<span class="up">${k} +${g.toFixed(2)} → ${S.pc.skills[k].toFixed(2)}</span>`);
+    }
+    if(o.train){const r=trainCheck(o.train);
+      echo.push(r.ok?`　　训练判定 通过`:`　　<span class="dn">训练判定 受伤 · ${r.kind} −${r.dmg.toFixed(2)}</span>`);}
+    if(o.goto)S.world.place=o.goto;
+    if(o.once&&!S.world.done.includes(o.once))S.world.done.push(o.once);
+    const hb=noteHabit(o); if(hb)echo.push(`　　<span class="up">${hb}</span>`);
+    S.world.静止=o.tags.includes("静止")?(S.world.静止+1):0;
+  });
+  S.world.turn=(S.world.turn||0)+1;
+  if(S.world.静止>=3){advance(120,"静息");S.world.静止=0;echo.push("　　（连续无行动，时间自行推进两小时）");}
+  const text=narrate(locked);
+  S.lastOptions=[];
+  return{echo,text};
+}
+function moveTo(dest){
+  const mins=walkTime(S.world.place,dest);
+  advance(mins,"步行");
+  S.world.place=dest;S.world.turn=(S.world.turn||0)+1;
+  return{echo:[`<b>移动</b> 前往${dest==="home"?house(S.pc).name:PLACES[dest].n}　${mins} 分钟`],
+    text:narrate([])};
+}
+
+/*═══ 存档 ═══
+  三级降级：Claude 内置存储 → 浏览器本地存储 → 内存。
+  这样无论在 Claude 里、Safari 里，还是存到桌面直接打开，都能存得住。
+═══════════════*/
+const STORE=(()=>{
+  const w=(typeof window!=="undefined")&&window.storage;
+  if(w&&typeof w.get==="function")
+    return{get:k=>w.get(k),set:(k,v)=>w.set(k,v),del:k=>w.delete(k),kind:"claude"};
+  try{
+    localStorage.setItem("__probe","1");localStorage.removeItem("__probe");
+    return{get:async k=>{const v=localStorage.getItem(k);
+        if(v===null)throw new Error("empty");return{value:v};},
+      set:async(k,v)=>localStorage.setItem(k,v),
+      del:async k=>localStorage.removeItem(k),kind:"local"};
+  }catch(e){}
+  const mem={};
+  return{get:async k=>{if(!(k in mem))throw new Error("empty");return{value:mem[k]};},
+    set:async(k,v)=>{mem[k]=v;},del:async k=>{delete mem[k];},kind:"memory"};
+})();
+let saveT=null;
+async function save(loud){
+  try{await STORE.set(KEY,JSON.stringify(S));if(loud)toast("已存档");}
+  catch(e){if(loud)toast("存档失败");}
+}
+const autosave=()=>{clearTimeout(saveT);saveT=setTimeout(()=>save(false),800);};
+async function hasSave(){try{const r=await STORE.get(KEY);return !!(r&&r.value);}catch(e){return false;}}
+async function loadSave(){const r=await STORE.get(KEY);S=JSON.parse(r.value);
+  S.world.schedule=S.world.schedule||buildSchedule(S.world.timeline);return S;}
+async function wipeSave(){try{await STORE.del(KEY);}catch(e){}}
+
+/*═══ 时间跳转 ═══
+  跳过的只是无关紧要的时间。训练与习惯照常累积，
+  邮件、论坛提及、待办临期、世界事件、身体告急 —— 任何一条命中就立刻停下。
+═══════════════════*/
+const SKIP_PRESETS=[["一小时",60],["半天",720],["一天",1440],["三天",4320],
+  ["一周",10080],["半个月",21600],["一个月",43200]];
+const SKIP_RULES=[
+  ["mail","收到新邮件"],["forum","论坛有人提到我"],["event","学院发生了事"],
+  ["todo","待办进入二十四小时"],["body","身体状况告急"]];
+function skipTime(totalMin,rules){
+  const t0=S.world.now, mail0=S.mail.length, forum0=S.forum.length;
+  const sk0={};SKILLS.forEach(k=>sk0[k]=S.pc.skills[k]);
+  const doneHabit={};let reason=null,hb=0,meals=0,slept=0,step=30;
+  for(let done=0;done<totalMin;done+=step){
+    const h=D().getUTCHours(),slot=slotOf(h);
+    let act="静息",habit=null;
+    if(h>=23||h<7){act="睡眠";slept++;}
+    else if(S.pc.stats.饥饿>=55){act="用餐";meals++;}
+    else{
+      const dk=fmtDate()+"|"+slot;
+      habit=(S.pc.habits||[]).find(x=>x.slot===slot&&!doneHabit[dk+x.key]);
+      if(habit){doneHabit[dk+habit.key]=1;act=habit.act||"静息";hb++;}
+    }
+    const chunk=Math.min(step,totalMin-done);
+    advance(chunk,act);
+    if(habit&&habit.skill)for(const k in habit.skill)gainSkill(k,habit.skill[k]*(chunk/60));
+    if(rules.mail&&S.mail.length>mail0){reason={t:"新邮件",d:S.mail[0].subj};}
+    else if(rules.forum){const p=S.forum.find(x=>x.mention&&x.t>t0);if(p)reason={t:"论坛提到你",d:p.title};}
+    if(!reason&&rules.event&&(S.world.pending||[]).length)reason={t:"学院有事发生",d:S.world.pending[0]};
+    if(!reason&&rules.todo){const x=S.todos.find(v=>!v.done&&v.due>S.world.now&&v.due-S.world.now<=864e5);
+      if(x)reason={t:"待办临期",d:x.title};}
+    if(!reason&&rules.body){const st=S.pc.stats;
+      if(st.生命<30)reason={t:"身体撑不住了",d:"生命 "+st.生命.toFixed(2)};
+      else if(st.饥饿>92)reason={t:"饿得受不了",d:"饥饿 "+st.饥饿.toFixed(2)};
+      else if(st.疲劳>92)reason={t:"累到极限",d:"疲劳 "+st.疲劳.toFixed(2)};}
+    if(reason)break;
+  }
+  const used=Math.round((S.world.now-t0)/6e4);
+  const skGain=SKILLS.map(k=>({k,d:q(S.pc.skills[k]-sk0[k])})).filter(x=>x.d>=.01);
+  S.world.turn=(S.world.turn||0)+1;
+  return{used,total:totalMin,reason,hb,meals,slept,
+    mail:S.mail.length-mail0,forum:S.forum.length-forum0,skGain};
+}
+function durText(m){
+  const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
+  return (d?d+"天":"")+(h?h+"小时":"")+(!d&&mi?mi+"分钟":"")||"不到一分钟";
+}
+function panelSkip(){
+  openPanel("跳转时间",(box,close)=>{
+    let dur=1440;
+    const rules={mail:true,forum:true,event:true,todo:true,body:true};
+    const draw=()=>{
+      box.innerHTML=
+        sec("跳过多久",SKIP_PRESETS.map(([l,m])=>
+          `<button class="pick${m===dur?" on":""}" data-m="${m}"><div class="pl">${l}</div>
+           <div class="pd">${durText(m)}</div></button>`).join("")+
+          `<button class="pick" id="cus"><div class="pl">自己填</div>
+           <div class="pd">按小时或天填写</div></button>`)+
+        sec("遇到这些就停下",
+          `<div class="tip">跳过的只是无关紧要的时间。习惯与训练照常执行、技能照常累积；
+           下面任意一条命中，跳转立刻中止，把当下交还给你。</div>`+
+          SKIP_RULES.map(([k,l])=>
+            `<button class="card" style="width:100%;text-align:left;display:flex;
+              align-items:center;gap:12px" data-r="${k}">
+              <span style="width:18px;height:18px;flex:0 0 auto;border:1px solid ${rules[k]?"var(--bronze)":"var(--line)"};
+                background:${rules[k]?"var(--bronze)":"transparent"}"></span>
+              <span class="ttl" style="margin:0">${l}</span></button>`).join(""))+
+        `<button class="btn" id="go2">开始跳转　${durText(dur)}</button>
+         <div class="tip">跳转期间世界照常运转：课表会发、论坛会更新、学院的事照样发生。</div>`;
+      box.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{dur=+b.dataset.m;draw();});
+      box.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{
+        rules[b.dataset.r]=!rules[b.dataset.r];draw();});
+      box.querySelector("#cus").onclick=async()=>{
+        const v=await promptSheet("跳过多久","填数字加单位，比如 3天 或 8小时");
+        if(!v)return;
+        const m=v.match(/([\d.]+)\s*(天|小时|分钟)?/);
+        if(!m)return toast("没看懂，试试「3天」");
+        const n=parseFloat(m[1])||1,u=m[2]||"小时";
+        dur=Math.min(129600,Math.round(n*(u==="天"?1440:u==="分钟"?1:60)));draw();};
+      box.querySelector("#go2").onclick=()=>{
+        const r=skipTime(dur,rules);
+        close();
+        const lines=[`<b>跳转</b>　原定 ${durText(dur)}　实际经过 ${durText(r.used)}`];
+        if(r.reason)lines.push(`　　中断于 ${r.reason.t}　${esc(String(r.reason.d).slice(0,30))}`);
+        else lines.push("　　这段时间什么也没发生");
+        const bits=[];
+        if(r.slept)bits.push("睡眠 "+r.slept+" 段");
+        if(r.meals)bits.push("用餐 "+r.meals+" 次");
+        if(r.hb)bits.push("习惯执行 "+r.hb+" 次");
+        if(r.mail)bits.push("新邮件 "+r.mail+" 封");
+        if(r.forum)bits.push("论坛新帖 "+r.forum+" 条");
+        if(bits.length)lines.push("　　"+bits.join("　·　"));
+        r.skGain.forEach(x=>lines.push(
+          `　　<span class="up">${x.k} +${x.d.toFixed(2)} → ${S.pc.skills[x.k].toFixed(2)}</span>`));
+        pushLog("echo",lines.join("\n"));
+        pushLog("prose",esc(narrate([])));
+        renderOptions();autosave();
+      };
+    };
+    draw();
+  });
+}
+
+/*═══════════ 界面 ═══════════*/
+function toast(msg){
+  const t=el("div","",esc(msg));
+  Object.assign(t.style,{position:"fixed",left:"50%",bottom:"calc(var(--bot) + 120px)",
+    transform:"translateX(-50%)",background:"var(--surface-3)",border:"1px solid var(--line)",
+    padding:"10px 18px",fontSize:"13px",zIndex:99,letterSpacing:".04em"});
+  document.body.appendChild(t);setTimeout(()=>t.remove(),1700);
+}
+
+/* ── 首页 ── */
+async function screenHome(){
+  const has=await hasSave();
+  $("#app").innerHTML=`<div class="center"><div class="col">
+    <div class="mast">
+      <div class="glyph">龍</div>
+      <h1>文字模擬器</h1>
+      <div class="sub">CASSEL　${VER}</div>
+      <div class="note">卡塞尔学院的时间自己会走。<br>你只决定自己做什么。</div>
+    </div>
+    <div id="hm"></div>
+  </div></div>`;
+  const box=$("#hm");
+  const add=(label,desc,fn,cls)=>{
+    const b=el("button","pick"+(cls?" "+cls:""),
+      `<div class="pl">${label}</div>${desc?`<div class="pd">${desc}</div>`:""}`);
+    b.onclick=fn;box.appendChild(b);
+  };
+  if(has)add("继续上次的进度","读取已保存的角色与世界",async()=>{await loadSave();screenGame(true);});
+  add("创建新角色","五步引导，可导入自己写好的设定",()=>{draft={};wizTimeline();});
+  if(has)add("抹除存档","清空上一个角色的全部数据，从空白开始",async()=>{
+    confirmSheet("抹除存档","上一个角色的世界、关系、邮件与论坛记录会一起消失，无法找回。",
+      "抹除",async()=>{await wipeSave();S=null;toast("存档已抹除");screenHome();});
+  },"danger-pick");
+  const d=box.querySelector(".danger-pick");
+  if(d){d.style.borderColor="rgba(196,85,60,.4)";d.querySelector(".pl").style.color="var(--fire)";}
+}
+function confirmSheet(title,body,okText,onOk){
+  const sc=el("div","scrim"), sh=el("div","sheet",
+    `<div class="sheet-in"><div class="sheet-title">${esc(title)}</div>
+     <div class="tip">${esc(body)}</div>
+     <div class="row2"><button class="btn ghost" id="cx">取消</button>
+     <button class="btn danger" id="ok">${esc(okText)}</button></div></div>`);
+  document.body.append(sc,sh);
+  const close=()=>{sc.remove();sh.remove();};
+  sc.onclick=close;sh.querySelector("#cx").onclick=close;
+  sh.querySelector("#ok").onclick=()=>{close();onOk();};
+}
+
+/* ── 引导 ── */
+let draft={};
+function wiz(step,question,inner){
+  $("#app").innerHTML=`<div class="center"><div class="col">
+    <div class="step-h">${esc(step)}</div><div class="step-q">${esc(question)}</div>
+    ${inner||""}<div id="wz"></div></div></div>`;
+  return $("#wz");
+}
+function picks(box,items,fn){
+  items.forEach((it,i)=>{
+    const b=el("button","pick",`<div class="pl">${it.l}</div>${it.d?`<div class="pd">${it.d}</div>`:""}`);
+    b.onclick=()=>fn(it,i);box.appendChild(b);
+  });
+}
+function wizTimeline(){
+  const b=wiz("第一步 / 共五步","选择时间线");
+  picks(b,Object.entries(TIMELINES).map(([y,n])=>({l:y+"　"+n,y:+y})).concat([{l:"← 返回首页",back:1}]),
+    it=>{if(it.back)return screenHome();draft.year=it.y;wizMode();});
+}
+function wizMode(){
+  const b=wiz("第二步 / 共五步","这一次你想怎么开始");
+  picks(b,[
+   {l:"创建原创角色",d:"随机生成血统与家世，可在下一步微调"},
+   {l:"扮演原著角色",d:"从该年份已入学的角色里选"},
+   {l:"导入角色设定",d:"粘贴你写好的完整档案，自动解析血统、家族、言灵与关系"},
+   {l:"完全随机",d:"名字、家世、言灵全部交给运气"},
+   {l:"← 上一步",back:1}],
+   (it,i)=>{if(it.back)return wizTimeline();
+     draft.mode=i;[wizName,wizCanon,wizImport,()=>{draft.pc=mkChar(pick(GIVEN)+"·"+pick(SURNAMES),{});wizHouse();}][i]();});
+}
+function wizCanon(){
+  const av=Object.entries(CANON).filter(([,c])=>c.y<=draft.year);
+  if(!av.length){draft.mode=0;return wizName();}
+  const b=wiz("第三步 / 共五步",draft.year+" 年可扮演的角色");
+  picks(b,av.map(([n,c])=>({l:n,d:"言灵 "+c.yl+"　·　"+c.tone,n,c})).concat([{l:"← 上一步",back:1}]),it=>{
+    if(it.back)return wizMode();
+    draft.pc=mkChar(it.n,{血统等级:it.c.b,家族地位:it.c.f,身份层级:it.c.tier,
+      言灵:it.c.yl,底色:it.c.tone});wizHouse();});
+}
+function wizName(){
+  const b=wiz("第三步 / 共五步","给这个人一个名字",
+    `<input class="field" id="nm" placeholder="留空则随机" autocomplete="off">
+     <div class="tip">只填名字就好。想写完整背景，回上一步选「导入角色设定」。</div>`);
+  picks(b,[{l:"下一步"},{l:"返回"}],(it,i)=>{
+    if(i===1)return wizMode();
+    draft.pc=mkChar($("#nm").value.trim()||pick(GIVEN)+"·"+pick(SURNAMES),{});wizHouse();});
+  $("#nm").onkeydown=e=>{if(e.key==="Enter")b.querySelector(".pick").click();};
+}
+
+/* ── 档案解析 ── */
+function parseDossier(text){
+  const rows=[];
+  text.split(/\r?\n/).forEach(l=>{
+    if(!l.trim())return;
+    const raw=l.replace(/\t/g,"  "), indent=raw.match(/^ */)[0].length;
+    const m=raw.trim().match(/^([^:：]{1,24})[:：]\s*(.*)$/);
+    rows.push(m?{indent,k:m[1].trim(),v:m[2].trim()}:{indent,k:"",v:raw.trim()});
+  });
+  const flat={},sec={},members=[],liz={};let cur=null,mem=null;
+  for(const r of rows){
+    if(r.indent===0){cur=r.k||null;mem=null;
+      if(r.k&&r.v)flat[r.k]=r.v; if(r.k&&!r.v)sec[r.k]=sec[r.k]||{};continue;}
+    if(cur==="家族成员"){
+      if(r.indent<=2&&r.k&&r.v){mem={role:r.k,name:r.v,attrs:{}};members.push(mem);}
+      else if(mem&&r.k)mem.attrs[r.k]=r.v;
+      continue;}
+    if(cur==="青梅竹马"){if(r.k)liz[r.k]=r.v;continue;}
+    if(cur){sec[cur]=sec[cur]||{};
+      if(r.k)sec[cur][r.k]=r.v;
+      else{(sec[cur]._list=sec[cur]._list||[]).push(r.v.replace(/^\d+[.、)]\s*/,""));}}
+  }
+  return{flat,sec,members,liz,raw:text};
+}
+const gradeOf=s=>{const m=(s||"").match(/(准S|[SABCDEG])\s*级/);return m?m[1]:null;};
+const ylName=s=>{if(!s)return null;
+  const t=String(s).replace(/[「」『』"]/g,"").split(/[（(]/)[0].trim();return t||null;};
+function buildFromDossier(text,year){
+  const P=parseDossier(text),F=P.flat,g=k=>P.sec[k]||{};
+  const name=F["角色名"]||F["姓名"]||F["名字"]||"未命名";
+  const realB=gradeOf(g("血统")["真实等级"])||gradeOf(F["血统"])||"B";
+  const fileB=gradeOf(g("血统")["档案记载"])||realB;
+  const realY=ylName(g("血统")["真实言灵"]||g("言灵")["真实言灵"]);
+  const fakeY=ylName(g("血统")["伪装言灵"]||g("言灵")["伪装言灵"]);
+  const plainY=ylName(F["言灵"]||g("言灵")["言灵"]);
+  const famT=(g("家族")["地位"]||"")+(F["入学身份"]||"")+(g("家族")["家族名"]||"")+(F["家族"]||"");
+  const tier=/顶级|齐名|嫡长子|族长/.test(famT)?"顶级":/精英|嫡系|贵族/.test(famT)?"精英":"中产";
+  const famRank=/顶级|嫡长子|族长|继承/.test(famT)?"顶级继承人":/嫡系/.test(famT)?"嫡系":"旁系";
+  const hsrc=[g("性格")["洁癖"],F["洁癖"],F["特征"],g("性格")["衣着"]].filter(Boolean).join("。");
+  const habits=hsrc.split(/[。；;，,、]/).map(x=>x.trim()).filter(x=>x.length>=3&&x.length<=14).slice(0,4);
+  const trimTone=x=>{
+    if(x.length<=12)return x;
+    const cut=x.slice(0,12), m=cut.match(/^.*[、，,。;；]/);
+    return (m?m[0].replace(/[、，,。;；]$/,""):cut);
+  };
+  const tone=[g("性格")["表面"],g("性格")["战时"],g("性格")["行事风格"],F["性格"]]
+    .filter(Boolean).map(trimTone);
+  const by=(F["出生年份"]||"").match(/(\d{4})/);
+  const pc=mkChar(name,{血统等级:fileB,家族地位:famRank,身份层级:tier,
+    言灵:fakeY||plainY||"未知",底色:tone.join("、")||"未记载"});
+  // 家族影响力：父母在秘党的位置才是权限的真正来源
+  const power=P.raw;
+  if(/校董|评议长|族长|元老|秘党核心/.test(power)){pc.家族影响力=90;
+    pc.家族影响力源=(power.match(/评议长|校董|族长|元老/)||[""])[0];}
+  else if(/顶级家族|齐名|世代为秘党输送/.test(power)){pc.家族影响力=75;pc.家族影响力源="顶级家族";}
+  else if(/高阶专员|执行部/.test(power)){pc.家族影响力=55;pc.家族影响力源="家中有人在职";}
+  pc.年龄=parseInt(F["入学年龄"],10)||(by?year-(+by[1]):18);
+  pc.性别=F["性别"]||pc.性别; pc.国籍=F["国籍"]||pc.国籍;
+  pc.真实血统=realB; pc.档案血统=fileB; pc.真实言灵=realY; pc.伪装言灵=fakeY;
+  pc.习惯Text=habits.length?habits:["整理桌面"];
+  pc.外貌=[F["身高"],F["发色"],F["瞳色"],F["特征"]].filter(Boolean).join("　");
+  pc.武器=F["武器"]||""; pc.家族=g("家族")["家族名"]||F["家族"]||"";
+  const carSec=g("座驾");
+  pc.座驾=(carSec._list||[]).concat(Object.entries(carSec).filter(([k])=>k!=="_list")
+    .map(([,v])=>v)).join("／")||F["座驾"]||"";
+  pc.档案原文=P.raw;
+  if(/刀|剑/.test(pc.武器))pc.skills["刀剑术"]=cl(pc.skills["刀剑术"]+22);
+  if(/格斗|拳/.test(P.raw))pc.skills["近身格斗"]=cl(pc.skills["近身格斗"]+18);
+  if(/枪/.test(P.raw))pc.skills["手枪"]=cl(pc.skills["手枪"]+12);
+  const npcs={},rel={};
+  const seed=(nm,role,at,iv)=>{if(!nm)return;
+    npcs[nm]={name:nm,role,血统等级:gradeOf(at["血统"])||"A",言灵:ylName(at["言灵"])||"未知",
+      简介:at["简介"]||at["性格"]||"",家族:at["家族"]||pc.家族};
+    rel[nm]={亲密度:iv,怀疑值:0,信任度:80,频次:0,lastI:null,lastS:null,标签:[role]};};
+  P.members.forEach(m=>seed(m.name,m.role,m.attrs,
+    /父/.test(m.role)?65:/母/.test(m.role)?80:/妹|姐|兄|弟/.test(m.role)?78:/管家|世仆/.test(m.role)?72:60));
+  if(P.liz["姓名"])seed(P.liz["姓名"],"青梅竹马",P.liz,95);
+  // 「与凯撒关系: 旧识」这类写法也建成关系
+  Object.keys(F).forEach(k=>{
+    const m=k.match(/^与(.{1,12}?)(?:家)?关系$/);
+    if(!m)return;
+    const who=m[1].trim(), v=F[k];
+    if(/家族|世家/.test(who))return;
+    const iv=/旧识|交好|亲密|要好/.test(v)?45:/较劲|敌|不和/.test(v)?-10:25;
+    seed(who,"旧识",{简介:v},iv);
+  });
+  return{pc,npcs,rel};
+}
+function wizImport(){
+  const b=wiz("第三步 / 共五步","把你的角色档案粘进来",
+    `<textarea class="field" id="dos" placeholder="角色名: ……
+血统:
+  真实等级: S级
+  档案记载: A级
+  真实言灵: 浮生
+家族:
+  家族名: ……
+  地位: 秘党顶级家族之一
+家族成员:
+  父亲: ……
+    血统: A级
+青梅竹马:
+  姓名: ……"></textarea>
+     <div class="tip">不限长度。识别「名称: 内容」的写法，缩进的子项也认。<br>
+     解析不出的部分会原样保存，进游戏后在角色面板的「原始设定」里随时可看。</div>`);
+  picks(b,[{l:"解析并预览"},{l:"返回"}],(it,i)=>{
+    if(i===1)return wizMode();
+    const raw=$("#dos").value;if(!raw.trim())return toast("先粘贴内容");
+    try{const r=buildFromDossier(raw,draft.year);
+      draft.pc=r.pc;draft.npcs=r.npcs;draft.rel=r.rel;wizHouse();}
+    catch(e){toast("解析失败，检查每行是否为「名称: 内容」");}
+  });
+}
+function mkChar(name,o){
+  const tier=o.身份层级||(()=>{let r=Math.random();return r<.5?"普通":r<.8?"中产":r<.95?"精英":"顶级";})();
+  const b=o.血统等级||pick(["A","B","B","C","C","C","无"]);
+  return{name,性别:o.性别||pick(["男","女"]),年龄:18,国籍:o.国籍||pick(["中国","日本","德国","美国","意大利","奥地利"]),
+    血统等级:b,真实血统:null,档案血统:null,家族地位:o.家族地位||({"顶级":"顶级继承人","精英":"嫡系","中产":"旁系","普通":"普通"})[tier],
+    职务:"学生",履历年限:0,当前状态:"在读",身份层级:tier,
+    言灵:o.言灵||(["S","A","B"].includes(b)?pick(YANLING.slice(1,20))[0]:"未知"),
+    真实言灵:null,伪装言灵:null,言灵熟练度:"基础",
+    底色:o.底色||[...new Set([pick(TRAITS),pick(TRAITS),pick(TRAITS)])].join("、"),底色偏移:0,
+    住所:"dorm",习惯Text:[pick(HABITS)],habits:[],habitCounts:{},
+    必修课:COURSES.slice(),选修课:[],资金:1000,stats:newStats(),skills:newSkills(),
+    外貌:"",武器:"",家族:"",座驾:"",档案原文:""};
+}
+function wizHouse(){
+  const pc=draft.pc, max=tierIdx(pc.身份层级);
+  const b=wiz("第四步 / 共五步","住在哪里",
+    `<div class="tip">你的家世是「${pc.身份层级}」。住得起的都列在下面 ——
+     但住不住，是你自己的事。有人拿得出顶级别墅，偏要睡三人间。</div>`);
+  picks(b,HOUSING.map(h=>({l:h.name+(h.min>max?"　（家世不足）":""),d:h.desc,h,ok:h.min<=max}))
+    .concat([{l:"← 上一步",back:1}]),it=>{
+    if(it.back)return wizMode();
+    if(!it.ok)return toast("这一档超出了当前家世，下一步可以调整身份层级");
+    draft.pc.住所=it.h.id;wizConfirm();
+  });
+}
+function wizConfirm(){
+  const pc=draft.pc,h=house(pc),rel=draft.rel||{};
+  const bl=pc.真实血统&&pc.真实血统!==pc.档案血统
+    ?`${pc.真实血统}　<span style="color:var(--faint)">真实 · 档案记载 ${pc.档案血统}</span>`:pc.血统等级;
+  const yl=pc.真实言灵
+    ?`${esc(pc.真实言灵)}　<span style="color:var(--faint)">真实 · 对外 ${esc(pc.伪装言灵||"未公开")}</span>`:esc(pc.言灵);
+  const relTxt=Object.entries(rel).map(([n,r])=>esc(n)+"（"+r.标签[0]+"）").join("　")||"—";
+  const b=wiz("第五步 / 共五步","确认档案",
+    `<div class="card">
+      <div class="kv"><span class="k">姓名</span><span class="v acc">${esc(pc.name)}　${pc.性别}　${pc.年龄}岁　${esc(pc.国籍)}</span></div>
+      <div class="kv"><span class="k">血统</span><span class="v">${bl}</span></div>
+      <div class="kv"><span class="k">家族地位</span><span class="v">${pc.家族地位}${pc.家族?"　"+esc(pc.家族):""}</span></div>
+      <div class="kv"><span class="k">言灵</span><span class="v acc">${yl}</span></div>
+      <div class="kv"><span class="k">底色</span><span class="v">${esc(pc.底色)}</span></div>
+      <div class="kv"><span class="k">权限值</span><span class="v num">${perm(pc).toFixed(2)}　→　${ptier(pc)}</span></div>
+      <div class="kv"><span class="k">身份层级</span><span class="v">${pc.身份层级}</span></div>
+      <div class="kv"><span class="k">住所</span><span class="v">${h.name}</span></div>
+      <div class="kv"><span class="k">关联角色</span><span class="v">${relTxt}</span></div>
+     </div>
+     <div class="tip">进游戏后，这些全部还能改。角色面板里有「修改设定」，随时随地，改多少次都行。</div>`);
+  picks(b,[{l:"确认，进入世界"},
+    {l:"换一档身份层级",d:"当前 "+pc.身份层级+"　会影响权限、住所与后勤"},
+    {l:"重新选住所"},{l:"回到第一步"}],(it,i)=>{
+    if(i===1){pc.身份层级=ID_TIERS[(tierIdx(pc.身份层级)+1)%4];
+      pc.家族地位={"顶级":"顶级继承人","精英":"嫡系","中产":"旁系","普通":"普通"}[pc.身份层级];
+      if(house(pc).min>tierIdx(pc.身份层级))pc.住所="dorm";
+      return wizConfirm();}
+    if(i===2)return wizHouse();
+    if(i===3)return wizTimeline();
+    beginGame();
+  });
+}
+function beginGame(){
+  const y=draft.year;
+  S={world:{timeline:y,now:Date.UTC(y,8,1,7,30),place:"station",turn:0,静止:0,done:[],
+      schedule:buildSchedule(y),lastForum:Date.UTC(y,8,1,7,30),pending:[]},
+    pc:draft.pc,npcs:draft.npcs||{},relations:draft.rel||{},
+    mail:[],forum:[],todos:[],notify:{mail:0,forum:0,todo:0},
+    lastOptions:[],log:[],errors:0};
+  FORUM_SEED.slice(0,5).forEach((s,i)=>S.forum.push({board:s[0],author:"匿名"+(2000+i),
+    title:s[1],body:s[2],t:S.world.now-3600e3*(i+1),mention:false}));
+  screenGame(false);
+  pushLog("world",`时间线　${y}　${TIMELINES[y]}
+当前　　${fmtDate()} ${fmtTime()}　卡塞尔 UTC−5
+身份　　${ptier(S.pc)}权限（${perm(S.pc).toFixed(2)}）　${S.pc.身份层级}
+住所　　${house(S.pc).name}
+狮心会　${LION[y]}
+世界从现在起自行运转。没人会推着你走。`);
+  pushLog("prose",narrate([]));
+  renderOptions();autosave();
+}
+
+/* ── 游戏主界面 ── */
+function screenGame(restored){
+  $("#app").innerHTML=`
+   <div class="topbar"><div class="col">
+     <div class="tb">
+       <span class="tb-date" id="tbd"></span>
+       <span class="tb-sub" id="tbs"></span>
+       <span class="tb-badges" id="tbb"></span>
+     </div>
+     <div class="gauges" id="gg"></div>
+   </div></div>
+   <div class="stage" id="stage"><div class="col stage-inner"><div class="log" id="log"></div></div></div>
+   <div class="dock"><div class="col">
+     <ul class="opts" id="opts"></ul>
+     <button class="go" id="go" disabled>执行</button>
+     <div class="hint" id="hint">点选项即可，可连点多个按顺序执行</div>
+   </div></div>`;
+  mountFab();
+  if(restored){
+    (S.log||[]).slice(-14).forEach(e=>renderLogItem(e,false));
+    pushLog("sys",`读档完成　${fmtDate()} ${fmtTime()}　${placeName()}`);
+    renderOptions();
+  }
+  renderTop();
+}
+const placeName=()=>S.world.place==="home"?house(S.pc).name:PLACES[S.world.place].n;
+function renderTop(){
+  const st=S.pc.stats;
+  $("#tbd").textContent=fmtDate();
+  $("#tbs").textContent=`周${WEEK[D().getUTCDay()]} ${fmtTime()} · ${placeName()}`;
+  const n=S.notify, due=todoDue();
+  $("#tbb").innerHTML=
+    `<span class="bdg">信${n.mail?`<span class="dot">${n.mail}</span>`:""}</span>
+     <span class="bdg">坛${n.forum?`<span class="dot">${n.forum}</span>`:""}</span>
+     <span class="bdg">办${due?`<span class="dot">${due}</span>`:""}</span>`;
+  const g=(l,v,hi)=>{const w=hi?v>=70:v<=25;
+    return `<div class="g${w?" warn":""}"><div class="g-lab"><span>${l}</span><span>${v.toFixed(2)}</span></div>
+      <div class="g-bar"><div class="g-fill" style="width:${v}%"></div></div></div>`;};
+  $("#gg").innerHTML=g("体力",st.体力)+g("饥饿",st.饥饿,1)+g("疲劳",st.疲劳,1)+g("专注",st.专注);
+  const fab=$("#fab");
+  if(fab)fab.querySelector(".dot").style.display=(n.mail+n.forum+due)?"block":"none";
+}
+function pushLog(kind,html){
+  S.log=S.log||[];S.log.push({kind,html});if(S.log.length>60)S.log.shift();
+  renderLogItem({kind,html},true);
+}
+function renderLogItem(e,isNow){
+  const log=$("#log");if(!log)return;
+  document.querySelectorAll(".turn.now").forEach(x=>x.classList.remove("now"));
+  const cls={prose:"prose",echo:"echo",world:"world",sys:"sysbox",halt:"halt"}[e.kind]||"prose";
+  const d=el("div","turn"+(isNow?" now":""),`<div class="${cls}">${e.html}</div>`);
+  log.appendChild(d);
+  const st=$("#stage");if(st)requestAnimationFrame(()=>st.scrollTop=st.scrollHeight);
+}
+let sel=[];
+function renderOptions(){
+  let opts;
+  try{opts=genOptions();}
+  catch(e){pushLog("halt","此处没有你现在能做的事。换个地方吧。");
+    opts=[{id:"__move",label:"去别处",tags:["移动"],no:1},
+          {id:"__custom",label:"自己决定做什么",tags:["自定义"],no:2}];S.lastOptions=opts;}
+  sel=[];
+  const ul=$("#opts");
+  ul.innerHTML=opts.map(o=>{
+    const tag=o.tags.includes("习惯")?`<span class="tag">习惯</span>`:
+      o.tags.includes("移动")?`<span class="tag">移动</span>`:
+      o.tags.includes("自定义")?`<span class="tag">自由</span>`:"";
+    return `<li class="opt" data-no="${o.no}"><span class="n">${pad(o.no)}</span>
+      <span class="t">${esc(o.label)}</span>${tag}<span class="ord" hidden></span></li>`;}).join("");
+  ul.querySelectorAll(".opt").forEach(li=>li.onclick=()=>tapOpt(li));
+  syncGo();renderTop();
+  flushPending();
+}
+function flushPending(){
+  const p=S.world.pending||[];
+  if(!p.length)return;
+  S.world.pending=[];
+  // 长时间跳转后可能积压很多条，只展开最近几条，其余折为一行
+  if(p.length>6){
+    pushLog("world",esc(`这段时间学院还发生了 ${p.length-6} 件事，你没在场。`));
+    p.splice(0,p.length-6);
+  }
+  p.forEach(n=>pushLog("world",esc(n)));
+}
+function tapOpt(li){
+  const no=+li.dataset.no, o=S.lastOptions.find(x=>x.no===no);
+  if(o&&(o.id==="__move")){return sheetMove();}
+  const i=sel.indexOf(no);
+  if(i>=0)sel.splice(i,1);else sel.push(no);
+  document.querySelectorAll(".opt").forEach(x=>{
+    const n=+x.dataset.no,k=sel.indexOf(n),ord=x.querySelector(".ord");
+    x.classList.toggle("on",k>=0);ord.hidden=k<0;ord.textContent=k+1;});
+  syncGo();
+}
+function syncGo(){
+  const go=$("#go");if(!go)return;
+  go.disabled=!sel.length;
+  go.textContent=sel.length>1?`按顺序执行 ${sel.length} 项`:"执行";
+}
+$("#app").addEventListener("click",e=>{
+  if(e.target&&e.target.id==="go")doTurn();
+},true);
+async function doTurn(){
+  const nums=[...sel];
+  const hasCustom=nums.some(n=>{const o=S.lastOptions.find(x=>x.no===n);return o&&o.id==="__custom";});
+  let text="";
+  if(hasCustom){text=await promptSheet("自己决定做什么",
+    "写下你想做的事，越具体越好。写「练两小时刀」这类带时长的会被识别。");
+    if(text===null)return;}
+  try{
+    const r=runTurn(nums,text);
+    pushLog("echo",r.echo.join("\n"));
+    pushLog("prose",esc(r.text));
+    renderOptions();autosave();
+  }catch(err){
+    if(err instanceof Abort){pushLog("halt",esc(err.message));renderOptions();}
+    else throw err;
+  }
+}
+
+/* ── 移动抽屉 ── */
+function sheetMove(){
+  const from=S.world.place, dests=reachable(from);
+  openSheet("去哪儿",dests.map(d=>({
+    l:(d==="home"?house(S.pc).name:PLACES[d].n)+(PLACES[d].perm&&perm(S.pc)<PLACES[d].perm?"　（权限不足）":""),
+    d:`步行 ${walkTime(from,d)} 分钟　·　${PLACES[d].area}`,
+    id:d,ok:!(PLACES[d].perm&&perm(S.pc)<PLACES[d].perm)})),
+    it=>{
+      if(!it.ok)return toast("这层楼刷不开");
+      const r=moveTo(it.id);
+      pushLog("echo",r.echo.join("\n"));pushLog("prose",esc(r.text));
+      renderOptions();autosave();
+    });
+}
+function openSheet(title,items,fn){
+  const sc=el("div","scrim"),sh=el("div","sheet",
+    `<div class="sheet-in"><div class="sheet-title">${esc(title)}</div><div id="si"
+      style="max-height:52vh;overflow-y:auto"></div>
+      <button class="btn ghost" id="cx" style="margin-top:10px">关闭</button></div>`);
+  document.body.append(sc,sh);
+  const close=()=>{sc.remove();sh.remove();};
+  const box=sh.querySelector("#si");
+  items.forEach(it=>{
+    const b=el("button","pick",`<div class="pl">${esc(it.l)}</div>${it.d?`<div class="pd">${esc(it.d)}</div>`:""}`);
+    b.onclick=()=>{close();fn(it);};box.appendChild(b);
+  });
+  sc.onclick=close;sh.querySelector("#cx").onclick=close;
+}
+function promptSheet(title,tip,multiline){
+  return new Promise(res=>{
+    const sc=el("div","scrim"),sh=el("div","sheet",
+      `<div class="sheet-in"><div class="sheet-title">${esc(title)}</div>
+       <div class="tip">${esc(tip)}</div>
+       ${multiline?`<textarea class="field" id="pi"></textarea>`
+                  :`<input class="field" id="pi" autocomplete="off">`}
+       <div class="row2" style="margin-top:12px">
+         <button class="btn ghost" id="cx">取消</button>
+         <button class="btn" id="ok">确定</button></div></div>`);
+    document.body.append(sc,sh);
+    const inp=sh.querySelector("#pi");setTimeout(()=>inp.focus(),60);
+    const done=v=>{sc.remove();sh.remove();res(v);};
+    sh.querySelector("#ok").onclick=()=>done(inp.value.trim());
+    sh.querySelector("#cx").onclick=()=>done(null);
+    sc.onclick=()=>done(null);
+    if(!multiline)inp.onkeydown=e=>{if(e.key==="Enter")done(inp.value.trim());};
+  });
+}
+
+/* ── 悬浮球 ── */
+function mountFab(){
+  document.querySelectorAll(".fab").forEach(f=>f.remove());
+  const f=el("div","fab",`<div class="ring"><div class="core"></div></div><div class="dot" style="display:none"></div>`);
+  f.id="fab";document.body.appendChild(f);
+  let sx,sy,ox,oy,moved=false,dragging=false;
+  const down=e=>{const p=e.touches?e.touches[0]:e;dragging=true;moved=false;
+    sx=p.clientX;sy=p.clientY;const r=f.getBoundingClientRect();ox=r.left;oy=r.top;};
+  const move=e=>{if(!dragging)return;const p=e.touches?e.touches[0]:e;
+    const dx=p.clientX-sx,dy=p.clientY-sy;
+    if(Math.abs(dx)+Math.abs(dy)>6)moved=true;
+    if(moved){e.preventDefault();
+      f.style.left=Math.max(6,Math.min(innerWidth-58,ox+dx))+"px";
+      f.style.top=Math.max(6,Math.min(innerHeight-58,oy+dy))+"px";
+      f.style.right="auto";f.style.bottom="auto";}};
+  const up=()=>{if(dragging&&!moved)fabMenu();dragging=false;};
+  f.addEventListener("touchstart",down,{passive:true});
+  f.addEventListener("touchmove",move,{passive:false});
+  f.addEventListener("touchend",up);
+  f.addEventListener("mousedown",down);
+  addEventListener("mousemove",move);addEventListener("mouseup",up);
+}
+function fabMenu(){
+  const n=S.notify,due=todoDue();
+  const sc=el("div","scrim"),sh=el("div","sheet",
+    `<div class="sheet-in"><div class="sheet-title">${fmtDate()}　${fmtTime()}　${esc(placeName())}</div>
+      <div id="mi"></div>
+      <button class="btn ghost" id="cx" style="margin-top:6px">关闭</button></div>`);
+  document.body.append(sc,sh);
+  const close=()=>{sc.remove();sh.remove();};
+  const box=sh.querySelector("#mi");
+  const item=(ic,lb,cnt,fn)=>{
+    const b=el("button","menu-item",
+      `<span class="ic">${ic}</span><span class="lb">${lb}</span>${cnt?`<span class="cnt">${cnt}</span>`:""}`);
+    b.onclick=()=>{close();fn();};box.appendChild(b);};
+  item("面","角色面板",0,panelChar);
+  item("办","待办事项",due,panelTodo);
+  item("坛","守夜人论坛",n.forum,panelForum);
+  item("信","邮箱",n.mail,panelMail);
+  item("时","跳转时间",0,panelSkip);
+  item("存","存档与设置",0,panelSys);
+  sc.onclick=close;sh.querySelector("#cx").onclick=close;
+}
+
+/* ── 面板骨架 ── */
+function openPanel(title,build){
+  const p=el("div","panel",
+    `<div class="p-head"><div class="col p-head-in">
+       <span class="p-title">${esc(title)}</span>
+       <button class="p-close">✕</button></div></div>
+     <div class="p-body"><div class="col" id="pb"></div></div>`);
+  document.body.appendChild(p);
+  p.querySelector(".p-close").onclick=()=>{p.remove();renderTop();};
+  build(p.querySelector("#pb"),()=>{p.remove();renderTop();});
+  return p;
+}
+function sec(title,inner){return `<div class="sec"><div class="sec-h">${esc(title)}</div>${inner}</div>`;}
+const kv=(k,v,acc)=>`<div class="kv"><span class="k">${esc(k)}</span><span class="v${acc?" acc":""}">${v}</span></div>`;
+const statRow=(n,v)=>`<div class="stat"><span class="sn">${esc(n)}</span>
+  <span class="sb"><span class="sf" style="width:${Math.min(100,v)}%"></span></span>
+  <span class="sv">${v.toFixed(2)}</span></div>`;
+
+/* ── 角色面板 ── */
+function panelChar(){
+  openPanel("角色面板",(box,close)=>{
+    const draw=()=>{
+      const pc=S.pc,st=pc.stats,h=house(pc);
+      const bl=pc.真实血统&&pc.真实血统!==pc.档案血统
+        ?`${pc.真实血统}<span style="color:var(--faint)">　真实 · 档案记载 ${pc.档案血统}</span>`:pc.血统等级;
+      const yl=pc.真实言灵
+        ?`${esc(pc.真实言灵)}<span style="color:var(--faint)">　真实 · 对外 ${esc(pc.伪装言灵||"未公开")}</span>`
+        :esc(pc.言灵);
+      box.innerHTML=
+       sec("身份",
+        kv("姓名",`${esc(pc.name)}　${pc.性别}　${pc.年龄}岁　${esc(pc.国籍)}`,1)+
+        kv("血统",bl)+kv("家族",`${pc.家族地位}${pc.家族?"　"+esc(pc.家族):""}`)+
+        kv("职务",`${pc.职务}　${pc.当前状态}`)+
+        kv("言灵",yl,1)+kv("熟练度",pc.言灵熟练度)+
+        kv("底色",esc(pc.底色)+`<span style="color:var(--faint)">　偏移 ${pc.底色偏移>=0?"+":""}${pc.底色偏移.toFixed(2)}</span>`)+
+        (pc.外貌?kv("外貌",esc(pc.外貌)):"")+(pc.武器?kv("武器",esc(pc.武器)):"")+
+        (pc.座驾?kv("座驾",esc(pc.座驾)):""))+
+       sec("权限与后勤",
+        kv("权限值",`<span class="num">${perm(pc).toFixed(2)}</span>　→　${ptier(pc)}`,1)+
+        kv("构成",`血统 ${(BLOOD[pc.血统等级]*.28).toFixed(1)}　家族 ${(FAMILY[pc.家族地位]*.30).toFixed(1)}
+          　职务 ${(POST[pc.职务]*.17).toFixed(1)}　履历 ${(tenureOf(pc)*.10).toFixed(1)}
+          　状态 ${(STATEV[pc.当前状态]*.05).toFixed(1)}　影响力 ${(infl(pc)*.10).toFixed(1)}`)+
+        kv("家族影响力",`<span class="num">${infl(pc).toFixed(0)}</span>${pc.家族影响力源?"　"+esc(pc.家族影响力源):""}`)+
+        kv("信息层",`第 ${RES[ptier(pc)]} 层`)+
+        kv("可见范围",radius(pc).join("、"))+
+        kv("身份层级",pc.身份层级)+
+        kv("住所",`${h.name}<div style="color:var(--faint);font-size:12.5px;line-height:1.8;margin-top:4px">${esc(h.desc)}</div>`)+
+        kv("后勤",esc(h.service))+kv("用餐",esc(h.dining)))+
+       sec("基础数值",BASEK.map(k=>statRow(k,st[k])).join(""))+
+       sec("状态",(EXTRAK.filter(k=>st[k]>0).map(k=>statRow(k,st[k])).join("")
+          ||`<div class="tip">目前没有异常状态。</div>`))+
+       sec("技能",SKILLS.map(k=>{
+          const v=S.pc.skills[k]??0;
+          return `<div class="stat"><span class="sn">${k}</span>
+            <span class="sb"><span class="sf" style="width:${v}%"></span></span>
+            <span class="sv">${v.toFixed(2)}</span></div>
+            <div style="font-family:var(--mono);font-size:9.5px;color:var(--faint);
+              margin:-4px 0 6px 86px">${band(v,SKILL_BAND)}</div>`;}).join(""))+
+       sec("习惯",
+        (pc.habits.length?pc.habits.map(x=>
+          `<div class="kv"><span class="k">${x.slot}</span><span class="v">${esc(x.label)}</span></div>`).join("")
+         :`<div class="tip">还没有形成习惯。同一时段重复做三次同一件事，系统会自动把它记为习惯，之后那个时段的选项里会优先出现。</div>`)+
+        (pc.习惯Text&&pc.习惯Text.length?`<div class="kv"><span class="k">档案记载</span><span class="v">${pc.习惯Text.map(esc).join("、")}</span></div>`:""))+
+       sec("课程",kv("必修",pc.必修课.join("、"))+
+        kv("选修",pc.选修课.length?pc.选修课.join("、"):"未选（上限三门）"))+
+       sec("关系",Object.keys(S.relations).length
+        ?Object.entries(S.relations).map(([n,r])=>{
+          const nb=S.npcs[n];
+          return kv(n,`${band(r.亲密度,INTIMACY)}　<span class="num">${r.亲密度.toFixed(2)}</span>
+            <span style="color:var(--faint)">　怀疑 ${r.怀疑值.toFixed(2)}（${band(r.怀疑值,SUSP)}）</span>
+            ${nb&&nb.role?`<div style="color:var(--faint);font-size:12px">${esc(nb.role)}　言灵 ${esc(nb.言灵)}</div>`:""}`);
+          }).join("")
+        :`<div class="tip">还没有和谁产生交集。</div>`)+
+       (pc.档案原文?sec("原始设定",`<div class="card"><div class="bd">${esc(pc.档案原文)}</div></div>`):"")+
+       `<button class="btn" id="edit">修改设定</button>
+        <div class="tip">随时可改，改多少次都行。改动会立刻反映到权限、住所与选项上。</div>`;
+      box.querySelector("#edit").onclick=()=>panelEdit(draw);
+    };
+    draw();
+  });
+}
+
+/* ── 修改设定 ── */
+function panelEdit(after){
+  openPanel("修改设定",(box,close)=>{
+    const pc=S.pc;
+    const draw=()=>{
+      box.innerHTML=
+        sec("基本",
+          `<div class="tip">点任意一项修改。</div>`+
+          [["姓名","name"],["性别","性别"],["国籍","国籍"],["底色","底色"],
+           ["武器","武器"],["家族","家族"]].map(([l,k])=>
+            `<button class="card" style="width:100%;text-align:left" data-edit="${k}">
+              <div class="ttl">${l}</div><div class="meta">${esc(pc[k]||"—")}</div></button>`).join(""))+
+        sec("会影响系统的项",
+          `<button class="card" style="width:100%;text-align:left" data-pick="血统等级">
+            <div class="ttl">血统等级</div><div class="meta">${pc.血统等级}　影响权限值</div></button>
+           <button class="card" style="width:100%;text-align:left" data-pick="家族地位">
+            <div class="ttl">家族地位</div><div class="meta">${pc.家族地位}　影响权限值</div></button>
+           <button class="card" style="width:100%;text-align:left" data-pick="职务">
+            <div class="ttl">职务</div><div class="meta">${pc.职务}　影响权限值</div></button>
+           <button class="card" style="width:100%;text-align:left" data-pick="身份层级">
+            <div class="ttl">身份层级</div><div class="meta">${pc.身份层级}　决定住得起哪一档</div></button>
+           <button class="card" style="width:100%;text-align:left" data-infl="1">
+            <div class="ttl">家族影响力</div><div class="meta">${infl(pc).toFixed(0)}　父母在秘党的位置，直接进权限值</div></button>
+           <button class="card" style="width:100%;text-align:left" data-pick="言灵">
+            <div class="ttl">言灵</div><div class="meta">${esc(pc.言灵)}</div></button>
+           <button class="card" style="width:100%;text-align:left" data-house="1">
+            <div class="ttl">住所</div><div class="meta">${house(pc).name}　${house(pc).service}</div></button>
+           <div class="kv"><span class="k">当前权限</span><span class="v num">${perm(pc).toFixed(2)}　${ptier(pc)}</span></div>`)+
+        sec("习惯",
+          (pc.habits.length?pc.habits.map((x,i)=>
+            `<div class="card"><div class="ttl">${x.slot}　${esc(x.label)}</div>
+             <button class="btn ghost" data-del="${i}" style="margin-top:8px">取消这个习惯</button></div>`).join(""):"")+
+          `<button class="btn ghost" id="addhb">手动添加一个习惯</button>`)+
+        sec("档案",`<button class="btn ghost" id="redos">重新导入 / 编辑原始设定</button>`);
+      box.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{
+        const k=b.dataset.edit;
+        const v=await promptSheet("修改 "+b.querySelector(".ttl").textContent,"留空则不变");
+        if(v)pc[k]=v;save(false);draw();});
+      box.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{
+        const k=b.dataset.pick;
+        const lists={血统等级:Object.keys(BLOOD),家族地位:Object.keys(FAMILY),
+          职务:Object.keys(POST),身份层级:ID_TIERS,言灵:YANLING.map(y=>y[0]).concat("未知")};
+        openSheet("选择 "+k,lists[k].map(x=>({l:x,d:k==="身份层级"?HOUSING.filter(h=>h.min<=tierIdx(x)).map(h=>h.name).join("、"):""})),it=>{
+          pc[k]=it.l;
+          if(k==="身份层级"&&house(pc).min>tierIdx(pc.身份层级))pc.住所="dorm";
+          save(false);draw();});});
+      box.querySelector("[data-infl]").onclick=()=>{
+        openSheet("家族影响力",[
+          {l:"无",v:5,d:"家里与秘党没有往来"},
+          {l:"一般",v:35,d:"有亲属在职，说不上话"},
+          {l:"显赫",v:65,d:"家族长期向秘党输送专员"},
+          {l:"极高",v:90,d:"父母位居评议长、校董或族长"}],
+          it=>{pc.家族影响力=it.v;pc.家族影响力源=it.l;save(false);draw();});};
+      box.querySelector("[data-house]").onclick=()=>{
+        const max=tierIdx(pc.身份层级);
+        openSheet("住所",HOUSING.map(h=>({l:h.name+(h.min>max?"　（家世不足）":""),d:h.desc,h,ok:h.min<=max})),
+          it=>{if(!it.ok)return toast("超出当前身份层级");pc.住所=it.h.id;save(false);draw();});};
+      box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+        pc.habits.splice(+b.dataset.del,1);save(false);draw();});
+      box.querySelector("#addhb").onclick=async()=>{
+        const label=await promptSheet("添加习惯","写下这件事，比如「上午看书」的看书部分");
+        if(!label)return;
+        openSheet("哪个时段",["上午","下午","晚上","深夜"].map(s=>({l:s})),it=>{
+          const g=guessCustom(label);
+          pc.habits.push({key:it.l+"|manual_"+label,slot:it.l,label,custom:true,act:g.act,min:g.min});
+          save(false);draw();});};
+      box.querySelector("#redos").onclick=async()=>{
+        const raw=await promptSheet("原始设定","粘贴或修改完整档案，保存后会重新解析血统、家族与关系",true);
+        if(raw===null||!raw.trim())return;
+        try{const r=buildFromDossier(raw,S.world.timeline);
+          const keep={住所:pc.住所,habits:pc.habits,habitCounts:pc.habitCounts,stats:pc.stats,
+            skills:pc.skills,选修课:pc.选修课};
+          S.pc=Object.assign(r.pc,keep);
+          Object.assign(S.npcs,r.npcs);Object.assign(S.relations,r.rel);
+          save(false);toast("已重新解析");close();after&&after();
+        }catch(e){toast("解析失败");}};
+    };
+    draw();
+  });
+}
+
+/* ── 待办 ── */
+function panelTodo(){
+  openPanel("待办事项",(box)=>{
+    const draw=()=>{
+      const list=[...S.todos].sort((a,b)=>(a.done-b.done)||(a.due-b.due));
+      box.innerHTML=(list.length?list.map((t,i)=>{
+        const left=t.due-S.world.now, d=new Date(t.due);
+        const soon=!t.done&&left<=864e5;
+        const when=`${d.getUTCFullYear()}.${pad(d.getUTCMonth()+1)}.${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+        const rest=t.done?"已完成":left<0?"已过期":left<36e5?`还有 ${Math.round(left/6e4)} 分钟`
+          :left<864e5?`还有 ${Math.round(left/36e5)} 小时`:`还有 ${Math.round(left/864e5)} 天`;
+        return `<div class="card${soon?" unread":""}">
+          <div class="ttl" style="${t.done?"color:var(--faint);text-decoration:line-through":""}">${esc(t.title)}</div>
+          <div class="meta">${when}　·　<span style="${soon?"color:var(--fire)":""}">${rest}</span></div>
+          ${t.note?`<div class="bd">${esc(t.note)}</div>`:""}
+          <div class="row2" style="margin-top:9px">
+            <button class="btn ghost" data-tg="${i}">${t.done?"标记未完成":"标记完成"}</button>
+            <button class="btn ghost" data-rm="${i}">删除</button></div></div>`;
+      }).join(""):`<div class="empty">没有待办。<br>诺玛会在有安排时自动加进来。</div>`)+
+        `<button class="btn" id="add">自己加一条</button>`;
+      box.querySelectorAll("[data-tg]").forEach(b=>b.onclick=()=>{
+        const t=list[+b.dataset.tg];t.done=!t.done;save(false);draw();});
+      box.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{
+        const t=list[+b.dataset.rm];S.todos.splice(S.todos.indexOf(t),1);save(false);draw();});
+      box.querySelector("#add").onclick=async()=>{
+        const title=await promptSheet("新的待办","写下要做的事");
+        if(!title)return;
+        const days=await promptSheet("几天后到期","填数字，比如 3");
+        const n=Math.max(0,parseFloat(days)||1);
+        S.todos.push({title,due:S.world.now+n*864e5,note:"手动添加",done:false});
+        save(false);draw();};
+    };
+    draw();
+  });
+}
+
+/* ── 论坛 ── */
+function panelForum(){
+  S.notify.forum=0;save(false);
+  openPanel("守夜人论坛",(box)=>{
+    let filter="全部";
+    const draw=()=>{
+      const boards=["全部","提到我"].concat([...new Set(S.forum.map(p=>p.board))]);
+      const list=S.forum.filter(p=>filter==="全部"?true:filter==="提到我"?p.mention:p.board===filter);
+      box.innerHTML=`<div class="p-tabs">${boards.map(b=>
+        `<button class="p-tab${b===filter?" on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("")}</div>`+
+        (list.length?list.map(p=>{
+          const d=new Date(p.t);
+          return `<div class="card${p.mention?" unread":""}">
+            <div class="ttl">${esc(p.title)}</div>
+            <div class="meta">${esc(p.board)}　${esc(p.author)}　${pad(d.getUTCMonth()+1)}.${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}
+            ${p.mention?`　<span class="mtag">@我</span>`:""}</div>
+            <div class="bd${p.mention?" mention":""}">${esc(p.body)}</div></div>`;}).join("")
+          :`<div class="empty">这个板块暂时是空的。</div>`)+
+        `<button class="btn" id="post">发一帖</button>`;
+      box.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>{filter=b.dataset.b;draw();});
+      box.querySelector("#post").onclick=async()=>{
+        const title=await promptSheet("发帖","标题");if(!title)return;
+        const body=await promptSheet("正文","内容，可留空",true);
+        S.forum.unshift({board:filter==="全部"||filter==="提到我"?"灌水区":filter,
+          author:"匿名"+Math.floor(1000+Math.random()*9000),title,body:body||"",
+          t:S.world.now,mention:false,mine:true});
+        save(false);draw();};
+    };
+    draw();
+  });
+}
+
+/* ── 邮箱 ── */
+function panelMail(){
+  S.notify.mail=0;save(false);
+  openPanel("邮箱",(box)=>{
+    const draw=()=>{
+      box.innerHTML=S.mail.length?S.mail.map((m,i)=>{
+        const d=new Date(m.t);
+        return `<button class="card${m.unread?" unread":""}" style="width:100%;text-align:left" data-i="${i}">
+          <div class="ttl">${esc(m.subj)}</div>
+          <div class="meta">${esc(m.from)}　${d.getUTCFullYear()}.${pad(d.getUTCMonth()+1)}.${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}</div>
+          <div class="bd">${esc(m.body.slice(0,42))}${m.body.length>42?"…":""}</div></button>`;
+      }).join(""):`<div class="empty">收件箱是空的。<br>诺玛会在需要时联系你。</div>`;
+      box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{
+        const m=S.mail[+b.dataset.i];m.unread=false;save(false);
+        openSheetText(m.subj,`${m.from}\n\n${m.body}`);draw();});
+    };
+    draw();
+  });
+}
+function openSheetText(title,body){
+  const sc=el("div","scrim"),sh=el("div","sheet",
+    `<div class="sheet-in"><div class="sheet-title">${esc(title)}</div>
+     <div class="bd" style="max-height:50vh;overflow-y:auto;color:var(--paper)">${esc(body)}</div>
+     <button class="btn ghost" id="cx" style="margin-top:14px">关闭</button></div>`);
+  document.body.append(sc,sh);
+  const close=()=>{sc.remove();sh.remove();};
+  sc.onclick=close;sh.querySelector("#cx").onclick=close;
+}
+
+/* ── 存档与设置 ── */
+function panelSys(){
+  openPanel("存档与设置",(box,close)=>{
+    box.innerHTML=
+      sec("世界",
+        kv("版本",VER)+kv("规则框架","统一生成程序 · 八步")+kv("存档位置",{claude:"Claude 内置存储",local:"本机浏览器",memory:"仅本次（关闭即失）"}[STORE.kind])+kv("时间线",S.world.timeline+"　"+TIMELINES[S.world.timeline])+
+        kv("当前",fmtDate()+" "+fmtTime()+"　周"+WEEK[D().getUTCDay()]+"　"+phase())+
+        kv("位置",placeName())+kv("回合",String(S.world.turn))+
+        kv("已触发事件",String(S.world.schedule.filter(e=>e.fired).length)+" / "+S.world.schedule.length))+
+      sec("操作",
+        `<button class="btn" id="sv">立即存档</button>
+         <div style="height:8px"></div>
+         <button class="btn ghost" id="ff">跳转时间</button>
+         <div style="height:8px"></div>
+         <button class="btn ghost" id="ic">言灵库</button>
+         <div style="height:8px"></div>
+         <button class="btn danger" id="wp">抹除存档并回到首页</button>
+         <div class="tip">抹除会清空当前角色的一切：世界、关系、邮件、论坛、习惯。无法找回。</div>`);
+    box.querySelector("#sv").onclick=()=>save(true);
+    box.querySelector("#ff").onclick=()=>{close();panelSkip();};
+    box.querySelector("#ic").onclick=()=>openSheetText("言灵库",
+      YANLING.map(y=>`${y[0]}（${y[1]}）　${y[2]}　${y[3]}\n　使用者：${y[4]}`).join("\n\n"));
+    box.querySelector("#wp").onclick=()=>confirmSheet("抹除存档",
+      "当前角色的全部数据会被清空，无法找回。","抹除",async()=>{
+        await wipeSave();S=null;close();document.querySelectorAll(".fab").forEach(f=>f.remove());screenHome();});
+  });
+}
+
+/*═══ 图标 / 安装 ═══*/
+function makeIcon(size){
+  const c=document.createElement("canvas");c.width=c.height=size;
+  const x=c.getContext("2d");
+  x.fillStyle="#0D141F";x.fillRect(0,0,size,size);
+  x.strokeStyle="#8A6430";x.lineWidth=size*.006;
+  x.strokeRect(size*.05,size*.05,size*.9,size*.9);
+  x.strokeStyle="#25344A";x.lineWidth=size*.002;
+  x.strokeRect(size*.078,size*.078,size*.844,size*.844);
+  x.fillStyle="#C08A3E";x.textAlign="center";x.textBaseline="middle";
+  x.font=`${size*.52}px "Songti SC","Noto Serif SC",serif`;
+  x.fillText("龍",size/2,size*.53);
+  return c.toDataURL("image/png");
+}
+(function install(){
+  const icon=makeIcon(512);
+  const t=document.createElement("link");t.rel="apple-touch-icon";t.href=icon;
+  document.head.appendChild(t);
+  const mf={name:"龍族 · 文字模擬器",short_name:"龍族",display:"standalone",
+    orientation:"portrait",background_color:"#0D141F",theme_color:"#0D141F",start_url:".",
+    icons:[{src:icon,sizes:"512x512",type:"image/png",purpose:"any maskable"}]};
+  const m=document.createElement("link");m.rel="manifest";
+  m.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));
+  document.head.appendChild(m);
+})();
+
+addEventListener("beforeunload",()=>{if(S)try{STORE.set(KEY,JSON.stringify(S));}catch(e){}});
+
+screenHome();
+</script>
+</body>
+</html>
